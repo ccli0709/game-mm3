@@ -1,2 +1,1 @@
-// 遊玩模式 React UI 模組
-export {};
+export * from './PlayView.tsx';

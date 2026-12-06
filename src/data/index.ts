@@ -1,2 +1,3 @@
-// 預設繁體中文範例專案資料
-export {};
+export * from './database/starterDatabase.ts';
+export * from './maps/starterMaps.ts';
+export * from './starterProject.ts';

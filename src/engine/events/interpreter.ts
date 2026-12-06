@@ -1,0 +1,136 @@
+import type {
+  Action,
+  Condition,
+  EventData,
+  Facing,
+  SaveState,
+  TriggerType,
+} from '../../core/index.ts';
+
+/** 尋找指定座標與觸發器符合的事件 */
+export function findMatchingEvents(
+  events: EventData[],
+  save: SaveState,
+  trigger: TriggerType,
+  x: number,
+  y: number,
+  facing?: Facing,
+): EventData[] {
+  return events.filter((evt) => {
+    if (evt.mapId !== save.mapId) return false;
+    if (evt.x !== x || evt.y !== y) return false;
+    if (evt.trigger !== trigger) return false;
+    if (evt.facing && facing && evt.facing !== facing) return false;
+    if (!evt.repeatable && save.triggeredEventIds.includes(evt.id)) return false;
+    return checkConditions(evt.conditions, evt.conditionMode, save);
+  });
+}
+
+export function checkConditions(
+  conditions: Condition[],
+  mode: 'all' | 'any',
+  save: SaveState,
+): boolean {
+  if (conditions.length === 0) return true;
+  const evalOne = (c: Condition): boolean => {
+    switch (c.type) {
+      case 'flag_equals':
+        return save.flags[c.flagKey] === c.value;
+      case 'has_item':
+        return save.party.some((m) =>
+          m.inventory.some((slot) => slot.itemId === c.itemId),
+        );
+      case 'has_gold':
+        return save.gold >= c.amount;
+      case 'has_skill':
+        return save.party.some((m) => m.skillIds.includes(c.skillId));
+      case 'quest_stage':
+        return true;
+    }
+  };
+  return mode === 'all' ? conditions.every(evalOne) : conditions.some(evalOne);
+}
+
+export interface EventExecutionEffect {
+  dialogQueue: Array<{ speaker?: string; text: string }>;
+  combatRequest?: { monsterIds: string[]; initialDistance: number };
+  openEdges: Array<{ mapId: string; x: number; y: number; edge: Facing }>;
+  nextSave: SaveState;
+}
+
+/** 執行一組 TCA 事件動作並回傳更新後的存檔與 UI 請求 */
+export function executeEventActions(
+  eventId: string,
+  actions: Action[],
+  save: SaveState,
+): EventExecutionEffect {
+  let nextSave: SaveState = {
+    ...save,
+    flags: { ...save.flags },
+    triggeredEventIds: save.triggeredEventIds.includes(eventId)
+      ? save.triggeredEventIds
+      : [...save.triggeredEventIds, eventId],
+    party: save.party.map((m) => ({ ...m, inventory: [...m.inventory] })),
+  };
+
+  const dialogQueue: Array<{ speaker?: string; text: string }> = [];
+  const openEdges: Array<{ mapId: string; x: number; y: number; edge: Facing }> = [];
+  let combatRequest: { monsterIds: string[]; initialDistance: number } | undefined;
+
+  for (const action of actions) {
+    switch (action.type) {
+      case 'show_dialog':
+        dialogQueue.push({ speaker: action.speaker, text: action.text });
+        break;
+      case 'set_flag':
+        nextSave.flags[action.flagKey] = action.value;
+        break;
+      case 'give_item': {
+        const receiver = nextSave.party.find((m) => m.inventory.length < 18);
+        if (receiver) {
+          receiver.inventory.push({ itemId: action.itemId, equipped: false });
+        }
+        break;
+      }
+      case 'remove_item': {
+        for (const member of nextSave.party) {
+          const idx = member.inventory.findIndex((s) => s.itemId === action.itemId);
+          if (idx !== -1) {
+            member.inventory.splice(idx, 1);
+            break;
+          }
+        }
+        break;
+      }
+      case 'modify_gold':
+        nextSave.gold = Math.max(0, nextSave.gold + action.amount);
+        break;
+      case 'teleport':
+        nextSave.mapId = action.mapId;
+        nextSave.position = {
+          x: action.x,
+          y: action.y,
+          facing: action.facing ?? nextSave.position.facing,
+        };
+        break;
+      case 'open_edge':
+        openEdges.push({
+          mapId: action.mapId,
+          x: action.x,
+          y: action.y,
+          edge: action.edge,
+        });
+        break;
+      case 'start_combat':
+        combatRequest = {
+          monsterIds: action.monsterIds,
+          initialDistance: action.initialDistance,
+        };
+        break;
+      case 'open_shop':
+        break;
+    }
+  }
+
+  return { dialogQueue, combatRequest, openEdges, nextSave };
+}
