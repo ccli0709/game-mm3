@@ -3,6 +3,8 @@ import { assetResolver } from '../assets/index.ts';
 import {
   calculateMaxHp,
   calculateMaxSp,
+  getRequiredXpForNextLevel,
+  getTrainingCostForNextLevel,
   type Facing,
   type PartyMember,
   type ProjectData,
@@ -29,6 +31,7 @@ import {
   turnLeft,
   turnRight,
   type CombatState,
+  type PendingPasswordPrompt,
   type PendingTeleport,
 } from '../engine/index.ts';
 
@@ -46,6 +49,8 @@ interface GameStoreState {
   combat: CombatState | null;
   dialogQueue: DialogEntry[];
   pendingTeleport: PendingTeleport | null;
+  pendingPassword: PendingPasswordPrompt | null;
+  activeShopId: string | null;
   defeatedSpawnIds: string[];
   systemMessage: string | null;
   bumpEvent: { id: number; dir: Facing } | null;
@@ -76,6 +81,15 @@ interface GameStoreState {
   restParty: () => void;
   dismissDialog: () => void;
   resolvePendingTeleport: (confirmed: boolean) => void;
+  submitPasswordPrompt: (input: string) => void;
+  cancelPasswordPrompt: () => void;
+  openShop: (shopId: string) => void;
+  closeShop: () => void;
+  buyShopItem: (memberId: string, itemId: string) => void;
+  sellShopItem: (memberId: string, slotIndex: number) => void;
+  templeHealMember: (memberId: string) => void;
+  templeDonate: () => void;
+  trainPartyMember: (memberId: string, maxLevel?: number) => void;
   clearSystemMessage: () => void;
 
   combatAttack: (mode: 'melee' | 'ranged') => void;
@@ -289,6 +303,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   combat: null,
   dialogQueue: [],
   pendingTeleport: null,
+  pendingPassword: null,
+  activeShopId: null,
   defeatedSpawnIds: [],
   systemMessage: '歡迎來到湧泉鎮！使用 W/Q/S/E 移動轉向、A/D 平移，空白鍵互動。',
   bumpEvent: null,
@@ -367,8 +383,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setMode: (mode) => set({ mode }),
 
   turn: (dir) => {
-    const { combat, dialogQueue, pendingTeleport, save } = get();
-    if ((combat && combat.distance <= 1) || dialogQueue.length > 0 || pendingTeleport) return;
+    const { combat, dialogQueue, pendingTeleport, pendingPassword, activeShopId, save } = get();
+    if (
+      (combat && combat.distance <= 1) ||
+      dialogQueue.length > 0 ||
+      pendingTeleport ||
+      pendingPassword ||
+      activeShopId
+    ) {
+      return;
+    }
     const nextFacing = dir === 'left' ? turnLeft(save.position.facing) : turnRight(save.position.facing);
     const map = get().project.maps.find((m) => m.id === save.mapId);
     const explored = map
@@ -386,8 +410,25 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   move: (dir) => {
-    const { combat, dialogQueue, pendingTeleport, project, save, defeatedSpawnIds } = get();
-    if ((combat && combat.distance <= 1) || dialogQueue.length > 0 || pendingTeleport) return;
+    const {
+      combat,
+      dialogQueue,
+      pendingTeleport,
+      pendingPassword,
+      activeShopId,
+      project,
+      save,
+      defeatedSpawnIds,
+    } = get();
+    if (
+      (combat && combat.distance <= 1) ||
+      dialogQueue.length > 0 ||
+      pendingTeleport ||
+      pendingPassword ||
+      activeShopId
+    ) {
+      return;
+    }
 
     const map = project.maps.find((m) => m.id === save.mapId);
     if (!map) return;
@@ -495,12 +536,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     let nextProject = project;
     let nextCombat: CombatState | null = null;
     let nextPendingTeleport: PendingTeleport | null = null;
+    let nextPendingPassword: PendingPasswordPrompt | null = null;
+    let nextShopId: string | null = null;
 
     for (const evt of matched) {
       const effect = executeEventActions(evt.id, evt.actions, nextSave);
       nextSave = effect.nextSave;
       nextDialogs = [...nextDialogs, ...effect.dialogQueue];
       if (effect.pendingTeleport) nextPendingTeleport = effect.pendingTeleport;
+      if (effect.pendingPassword) nextPendingPassword = effect.pendingPassword;
+      if (effect.openShopId) nextShopId = effect.openShopId;
       if (effect.combatRequest) {
         nextCombat = createCombatState(
           effect.combatRequest.monsterIds,
@@ -516,14 +561,24 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       save: nextSave,
       dialogQueue: nextDialogs,
       pendingTeleport: nextPendingTeleport,
+      pendingPassword: nextPendingPassword,
+      activeShopId: nextShopId,
       combat: nextCombat,
       systemMessage: null,
     });
   },
 
   interact: () => {
-    const { combat, dialogQueue, pendingTeleport, project, save } = get();
-    if (combat || pendingTeleport) return;
+    const {
+      combat,
+      dialogQueue,
+      pendingTeleport,
+      pendingPassword,
+      activeShopId,
+      project,
+      save,
+    } = get();
+    if (combat || pendingTeleport || pendingPassword || activeShopId) return;
     if (dialogQueue.length > 0) {
       get().dismissDialog();
       return;
@@ -547,12 +602,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     let nextDialogs: DialogEntry[] = [];
     let nextMaps = [...project.maps];
     let nextPendingTeleport: PendingTeleport | null = null;
+    let nextPendingPassword: PendingPasswordPrompt | null = null;
+    let nextShopId: string | null = null;
 
     for (const evt of matched) {
       const effect = executeEventActions(evt.id, evt.actions, nextSave);
       nextSave = effect.nextSave;
       nextDialogs = [...nextDialogs, ...effect.dialogQueue];
       if (effect.pendingTeleport) nextPendingTeleport = effect.pendingTeleport;
+      if (effect.pendingPassword) nextPendingPassword = effect.pendingPassword;
+      if (effect.openShopId) nextShopId = effect.openShopId;
 
       for (const edgeChange of effect.openEdges) {
         nextMaps = nextMaps.map((m) => {
@@ -591,6 +650,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       save: nextSave,
       dialogQueue: nextDialogs,
       pendingTeleport: nextPendingTeleport,
+      pendingPassword: nextPendingPassword,
+      activeShopId: nextShopId,
       systemMessage: null,
     });
   },
@@ -662,6 +723,271 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       },
       pendingTeleport: null,
       systemMessage: targetMap ? `已進入「${targetMap.name}」。` : null,
+    });
+  },
+
+  submitPasswordPrompt: (input) => {
+    const { pendingPassword, project, save } = get();
+    if (!pendingPassword) return;
+    const isMatch = input.trim() === pendingPassword.expectedPassword.trim();
+
+    if (!isMatch) {
+      set({
+        save: {
+          ...save,
+          triggeredEventIds: save.triggeredEventIds.filter(
+            (id) => id !== pendingPassword.eventId,
+          ),
+        },
+        pendingPassword: null,
+        dialogQueue: [
+          {
+            speaker: '系統',
+            text: pendingPassword.wrongText || '密碼錯誤，沒有任何反應。',
+          },
+        ],
+      });
+      return;
+    }
+
+    let nextSave: SaveState = {
+      ...save,
+      flags: { ...save.flags },
+    };
+    if (pendingPassword.onSuccessFlagKey) {
+      nextSave.flags[pendingPassword.onSuccessFlagKey] = true;
+    }
+
+    let nextMaps = project.maps;
+    if (pendingPassword.onSuccessOpenEdge) {
+      const e = pendingPassword.onSuccessOpenEdge;
+      nextMaps = project.maps.map((m) => {
+        if (m.id !== e.mapId) return m;
+        return {
+          ...m,
+          tiles: m.tiles.map((row, ry) =>
+            row.map((tile, rx) =>
+              rx === e.x && ry === e.y
+                ? { ...tile, edges: { ...tile.edges, [e.edge]: 'door' as const } }
+                : tile,
+            ),
+          ),
+        };
+      });
+    }
+
+    if (pendingPassword.onSuccessTeleport) {
+      const tp = pendingPassword.onSuccessTeleport;
+      const targetMap = nextMaps.find((m) => m.id === tp.mapId);
+      const nextPos = {
+        x: tp.x,
+        y: tp.y,
+        facing: tp.facing ?? nextSave.position.facing,
+      };
+      const explored = targetMap
+        ? computeExploredTiles(
+            targetMap,
+            nextPos,
+            nextPos.facing,
+            nextSave.exploredTiles[tp.mapId] ?? [],
+          )
+        : nextSave.exploredTiles[tp.mapId] ?? [];
+      nextSave = {
+        ...nextSave,
+        mapId: tp.mapId,
+        position: nextPos,
+        exploredTiles: { ...nextSave.exploredTiles, [tp.mapId]: explored },
+      };
+    }
+
+    set({
+      project: { ...project, maps: nextMaps },
+      save: nextSave,
+      pendingPassword: null,
+      dialogQueue: pendingPassword.successText
+        ? [{ speaker: '系統', text: pendingPassword.successText }]
+        : [],
+      systemMessage: '機關已啟動！',
+    });
+  },
+
+  cancelPasswordPrompt: () => {
+    const { pendingPassword, save } = get();
+    if (!pendingPassword) return;
+    set({
+      save: {
+        ...save,
+        triggeredEventIds: save.triggeredEventIds.filter(
+          (id) => id !== pendingPassword.eventId,
+        ),
+      },
+      pendingPassword: null,
+    });
+  },
+
+  openShop: (shopId) => set({ activeShopId: shopId }),
+  closeShop: () => set({ activeShopId: null }),
+
+  buyShopItem: (memberId, itemId) => {
+    const { project, save } = get();
+    const item = project.database.items.find((i) => i.id === itemId);
+    const member = save.party.find((m) => m.id === memberId);
+    if (!item || !member) return;
+    if (save.gold < item.price) {
+      set({ systemMessage: `金幣不足（需要 ${item.price} 金幣）！` });
+      return;
+    }
+    if (member.inventory.length >= 18) {
+      set({ systemMessage: `${member.name} 的背包已滿（18 格）！` });
+      return;
+    }
+    set({
+      save: {
+        ...save,
+        gold: save.gold - item.price,
+        party: save.party.map((m) =>
+          m.id === memberId
+            ? {
+                ...m,
+                inventory: [...m.inventory, { itemId: item.id, equipped: false }],
+              }
+            : m,
+        ),
+      },
+      systemMessage: `${member.name} 購買了「${item.name}」。`,
+    });
+  },
+
+  sellShopItem: (memberId, slotIndex) => {
+    const { project, save } = get();
+    const member = save.party.find((m) => m.id === memberId);
+    const slot = member?.inventory[slotIndex];
+    if (!member || !slot) return;
+    const item = project.database.items.find((i) => i.id === slot.itemId);
+    if (!item || item.type === 'quest_key') {
+      set({ systemMessage: '任務關鍵道具無法販售！' });
+      return;
+    }
+    const sellPrice = Math.max(1, Math.floor(item.price / 2));
+    set({
+      save: {
+        ...save,
+        gold: save.gold + sellPrice,
+        party: save.party.map((m) =>
+          m.id === memberId
+            ? {
+                ...m,
+                inventory: m.inventory.filter((_, idx) => idx !== slotIndex),
+              }
+            : m,
+        ),
+      },
+      systemMessage: `售出「${item.name}」獲得 ${sellPrice} 金幣。`,
+    });
+  },
+
+  templeHealMember: (memberId) => {
+    const { save } = get();
+    const member = save.party.find((m) => m.id === memberId);
+    if (!member) return;
+    const cost = 30;
+    if (save.gold < cost) {
+      set({ systemMessage: `金幣不足（神殿治療需要 ${cost} 金幣）！` });
+      return;
+    }
+    set({
+      save: {
+        ...save,
+        gold: save.gold - cost,
+        party: save.party.map((m) =>
+          m.id === memberId
+            ? {
+                ...m,
+                hp: { ...m.hp, current: m.hp.max },
+                sp: { ...m.sp, current: m.sp.max },
+                status: 'normal',
+              }
+            : m,
+        ),
+      },
+      systemMessage: `神殿牧師已完全治癒 ${member.name}！`,
+    });
+  },
+
+  templeDonate: () => {
+    const { save } = get();
+    const cost = 50;
+    if (save.gold < cost) {
+      set({ systemMessage: `金幣不足（捐獻需要 ${cost} 金幣）！` });
+      return;
+    }
+    set({
+      save: {
+        ...save,
+        gold: save.gold - cost,
+        flags: { ...save.flags, temple_donated: true },
+        party: save.party.map((m) =>
+          m.hp.current > 0
+            ? {
+                ...m,
+                hp: { ...m.hp, current: Math.min(m.hp.max, m.hp.current + 5) },
+              }
+            : m,
+        ),
+      },
+      systemMessage: '感謝你的虔誠捐獻！神殿賜福使隊伍精神振奮。',
+    });
+  },
+
+  trainPartyMember: (memberId, maxLevel = 15) => {
+    const { project, save } = get();
+    const member = save.party.find((m) => m.id === memberId);
+    if (!member) return;
+    if (member.level >= maxLevel) {
+      set({ systemMessage: `此訓練場最高僅能訓練至 Lv.${maxLevel}！` });
+      return;
+    }
+    const reqXp = getRequiredXpForNextLevel(member.level);
+    if (member.xp < reqXp) {
+      set({
+        systemMessage: `${member.name} 經驗值不足（需要 ${reqXp} XP，目前 ${member.xp} XP）。`,
+      });
+      return;
+    }
+    const cost = getTrainingCostForNextLevel(member.level);
+    if (save.gold < cost) {
+      set({ systemMessage: `金幣不足（升級訓練費需要 ${cost} 金幣）！` });
+      return;
+    }
+    const classDef = project.database.classes.find((c) => c.id === member.classId);
+    if (!classDef) return;
+
+    const nextLevel = member.level + 1;
+    const nextMaxHp = calculateMaxHp(nextLevel, member.stats.endurance, classDef);
+    const nextMaxSp = calculateMaxSp(
+      nextLevel,
+      member.stats.intelligence,
+      member.stats.personality,
+      classDef,
+    );
+
+    set({
+      save: {
+        ...save,
+        gold: save.gold - cost,
+        party: save.party.map((m) =>
+          m.id === memberId
+            ? {
+                ...m,
+                level: nextLevel,
+                xp: m.xp - reqXp,
+                hp: { current: nextMaxHp, max: nextMaxHp },
+                sp: { current: nextMaxSp, max: nextMaxSp },
+              }
+            : m,
+        ),
+      },
+      systemMessage: `恭喜！${member.name} 晉升至 Lv.${nextLevel}！`,
     });
   },
 

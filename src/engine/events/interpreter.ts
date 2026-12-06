@@ -59,11 +59,29 @@ export interface PendingTeleport {
   confirmText: string;
 }
 
+export interface PendingPasswordPrompt {
+  eventId: string;
+  promptText: string;
+  expectedPassword: string;
+  successText?: string;
+  wrongText?: string;
+  onSuccessFlagKey?: string;
+  onSuccessOpenEdge?: { mapId: string; x: number; y: number; edge: Facing };
+  onSuccessTeleport?: {
+    mapId: string;
+    x: number;
+    y: number;
+    facing?: Facing;
+  };
+}
+
 export interface EventExecutionEffect {
   dialogQueue: Array<{ speaker?: string; text: string }>;
   combatRequest?: { monsterIds: string[]; initialDistance: number };
   openEdges: Array<{ mapId: string; x: number; y: number; edge: Facing }>;
   pendingTeleport?: PendingTeleport;
+  pendingPassword?: PendingPasswordPrompt;
+  openShopId?: string;
   nextSave: SaveState;
 }
 
@@ -86,6 +104,8 @@ export function executeEventActions(
   const openEdges: Array<{ mapId: string; x: number; y: number; edge: Facing }> = [];
   let combatRequest: { monsterIds: string[]; initialDistance: number } | undefined;
   let pendingTeleport: PendingTeleport | undefined;
+  let pendingPassword: PendingPasswordPrompt | undefined;
+  let openShopId: string | undefined;
 
   for (const action of actions) {
     switch (action.type) {
@@ -148,9 +168,30 @@ export function executeEventActions(
         };
         break;
       case 'open_shop':
+        openShopId = action.shopId;
+        break;
+      case 'prompt_password':
+        pendingPassword = {
+          eventId,
+          promptText: action.promptText,
+          expectedPassword: action.expectedPassword,
+          successText: action.successText,
+          wrongText: action.wrongText,
+          onSuccessFlagKey: action.onSuccessFlagKey,
+          onSuccessOpenEdge: action.onSuccessOpenEdge,
+          onSuccessTeleport: action.onSuccessTeleport,
+        };
         break;
     }
   }
 
-  return { dialogQueue, combatRequest, openEdges, pendingTeleport, nextSave };
+  return {
+    dialogQueue,
+    combatRequest,
+    openEdges,
+    pendingTeleport,
+    pendingPassword,
+    openShopId,
+    nextSave,
+  };
 }

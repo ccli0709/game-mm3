@@ -355,6 +355,23 @@
         ],
         "spellIds": [],
         "skillIds": []
+      },
+      {
+        "id": "town_temple",
+        "name": "綠葉神殿",
+        "type": "temple",
+        "itemIds": [],
+        "spellIds": [],
+        "skillIds": []
+      },
+      {
+        "id": "town_training",
+        "name": "湧泉鎮訓練場",
+        "type": "training",
+        "itemIds": [],
+        "spellIds": [],
+        "skillIds": [],
+        "maxLevel": 10
       }
     ]
   },
@@ -6240,6 +6257,27 @@
           "x": 0,
           "y": 0,
           "confirmText": "地上有門，是否進入？"
+        }
+      ]
+    },
+    {
+      "id": "evt_riddle_mirror",
+      "name": "古鏡謎語",
+      "mapId": "town_fountain",
+      "x": 4,
+      "y": 4,
+      "trigger": "on_interact",
+      "repeatable": false,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "prompt_password",
+          "promptText": "鏡面上浮現古字：「什麼東西能抓住周圍的一切，自己卻不會動？」",
+          "expectedPassword": "鏡子",
+          "successText": "鏡面閃耀出金光，你獲得了 100 金幣的獎賞！",
+          "wrongText": "鏡面毫無動靜。",
+          "onSuccessFlagKey": "riddle_mirror_solved"
         }
       ]
     }

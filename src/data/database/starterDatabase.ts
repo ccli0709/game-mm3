@@ -296,5 +296,22 @@ export const starterDatabase: Database = {
       spellIds: [],
       skillIds: [],
     },
+    {
+      id: 'town_temple',
+      name: '綠葉神殿',
+      type: 'temple',
+      itemIds: [],
+      spellIds: [],
+      skillIds: [],
+    },
+    {
+      id: 'town_training',
+      name: '湧泉鎮訓練場',
+      type: 'training',
+      itemIds: [],
+      spellIds: [],
+      skillIds: [],
+      maxLevel: 10,
+    },
   ],
 };

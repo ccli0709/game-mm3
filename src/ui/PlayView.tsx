@@ -18,11 +18,13 @@ import { FirstPersonViewport } from '../renderer/index.ts';
 import { useGameStore } from '../store/index.ts';
 import { CombatOverlay } from './combat/CombatOverlay.tsx';
 import { DialogBox } from './dialogs/DialogBox.tsx';
+import { PasswordPromptModal } from './dialogs/PasswordPromptModal.tsx';
 import { Minimap } from './hud/Minimap.tsx';
 import { PartyBar } from './hud/PartyBar.tsx';
 import { HirelingModal } from './panels/HirelingModal.tsx';
 import { PartyCharacterModal } from './panels/PartyCharacterModal.tsx';
 import { QuestLogModal } from './panels/QuestLogModal.tsx';
+import { ShopModal } from './panels/ShopModal.tsx';
 
 export function PlayView() {
   const {
@@ -31,6 +33,8 @@ export function PlayView() {
     combat,
     dialogQueue,
     pendingTeleport,
+    pendingPassword,
+    activeShopId,
     defeatedSpawnIds,
     systemMessage,
     bumpEvent,
@@ -41,6 +45,15 @@ export function PlayView() {
     restParty,
     dismissDialog,
     resolvePendingTeleport,
+    submitPasswordPrompt,
+    cancelPasswordPrompt,
+    openShop,
+    closeShop,
+    buyShopItem,
+    sellShopItem,
+    templeHealMember,
+    templeDonate,
+    trainPartyMember,
     toggleEquipItem,
     useInventoryItem,
     dropInventoryItem,
@@ -65,7 +78,15 @@ export function PlayView() {
   // 鍵盤操作（W/Q/S/E 移動轉向、A/D 平移、Space 互動）
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (showQuests) return;
+      if (
+        showQuests ||
+        showHirelings ||
+        selectedMemberId ||
+        activeShopId ||
+        pendingPassword
+      ) {
+        return;
+      }
       switch (e.key.toLowerCase()) {
         case 'w':
         case 'arrowup':
@@ -104,7 +125,16 @@ export function PlayView() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [move, turn, interact, showQuests]);
+  }, [
+    move,
+    turn,
+    interact,
+    showQuests,
+    showHirelings,
+    selectedMemberId,
+    activeShopId,
+    pendingPassword,
+  ]);
 
   const currentActor = combat?.turnQueue[combat.currentTurnIndex];
   const activeMemberId =
@@ -162,6 +192,14 @@ export function PlayView() {
               </div>
             </div>
           </div>
+        )}
+
+        {dialogQueue.length === 0 && pendingPassword && (
+          <PasswordPromptModal
+            promptText={pendingPassword.promptText}
+            onSubmit={submitPasswordPrompt}
+            onCancel={cancelPasswordPrompt}
+          />
         )}
 
         {combat && (() => {
@@ -265,6 +303,27 @@ export function PlayView() {
             <Users size={14} /> 冒險者酒館
           </button>
         </div>
+
+        {isInTown && project.database.shops.length > 0 && (
+          <div className="panel-box">
+            <div className="panel-title">
+              <span>城鎮設施</span>
+            </div>
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+              {project.database.shops.map((shop) => (
+                <button
+                  key={shop.id}
+                  type="button"
+                  className="btn"
+                  style={{ fontSize: 11, padding: '4px 8px' }}
+                  onClick={() => openShop(shop.id)}
+                >
+                  {shop.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </aside>
 
       {/* 底部 6 人隊伍狀態列 */}
@@ -309,6 +368,24 @@ export function PlayView() {
             onCastSpell={castOutOfCombatSpell}
             onDismissHireling={dismissHireling}
             onClose={() => setSelectedMemberId(null)}
+          />
+        );
+      })()}
+
+      {activeShopId && (() => {
+        const shop = project.database.shops.find((s) => s.id === activeShopId);
+        if (!shop) return null;
+        return (
+          <ShopModal
+            shop={shop}
+            database={project.database}
+            save={save}
+            onBuyItem={buyShopItem}
+            onSellItem={sellShopItem}
+            onTempleHeal={templeHealMember}
+            onTempleDonate={templeDonate}
+            onTrainMember={trainPartyMember}
+            onClose={closeShop}
           />
         );
       })()}

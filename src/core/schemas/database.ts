@@ -121,10 +121,11 @@ export const CharacterTemplateSchema = z.object({
 export const ShopDefSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  type: z.enum(['blacksmith', 'tavern', 'temple', 'guild', 'trainer']),
+  type: z.enum(['blacksmith', 'tavern', 'temple', 'guild', 'trainer', 'training']),
   itemIds: z.array(z.string()).default([]),
   spellIds: z.array(z.string()).default([]),
   skillIds: z.array(z.string()).default([]),
+  maxLevel: z.number().int().min(1).optional(),
 });
 
 /** 資料庫總表 */

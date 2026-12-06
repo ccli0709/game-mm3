@@ -495,6 +495,21 @@ export function EventBlockEditor({
                             initialDistance: 1,
                           };
                           break;
+                        case 'open_shop':
+                          next = {
+                            type: 'open_shop',
+                            shopId: project.database.shops[0]?.id ?? 'town_blacksmith',
+                          };
+                          break;
+                        case 'prompt_password':
+                          next = {
+                            type: 'prompt_password',
+                            promptText: '請輸入密碼：',
+                            expectedPassword: '老鼠',
+                            successText: '密碼正確！',
+                            wrongText: '密碼錯誤。',
+                          };
+                          break;
                         default:
                           next = {
                             type: 'show_dialog',
@@ -523,6 +538,8 @@ export function EventBlockEditor({
                     <option value="teleport">傳送至地圖座標</option>
                     <option value="open_edge">開啟門/暗門</option>
                     <option value="start_combat">觸發戰鬥</option>
+                    <option value="open_shop">開啟商店 / 神殿 / 訓練場</option>
+                    <option value="prompt_password">輸入密碼 / 謎語</option>
                   </select>
                   <button
                     type="button"
@@ -794,6 +811,96 @@ export function EventBlockEditor({
                       </option>
                     ))}
                   </select>
+                )}
+
+                {act.type === 'open_shop' && (
+                  <select
+                    value={act.shopId}
+                    onChange={(e) => {
+                      const nextActs = [...evt.actions];
+                      nextActs[idx] = { ...act, shopId: e.target.value };
+                      updateEvent({ ...evt, actions: nextActs });
+                    }}
+                    style={{
+                      background: '#171b24',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                    }}
+                  >
+                    {project.database.shops.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {act.type === 'prompt_password' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <input
+                      type="text"
+                      value={act.promptText}
+                      placeholder="題目 / 提示文字"
+                      onChange={(e) => {
+                        const nextActs = [...evt.actions];
+                        nextActs[idx] = { ...act, promptText: e.target.value };
+                        updateEvent({ ...evt, actions: nextActs });
+                      }}
+                      style={{
+                        background: '#171b24',
+                        color: '#e6e2d8',
+                        border: '1px solid #2d3548',
+                        borderRadius: 4,
+                        fontSize: 11,
+                        padding: '2px 6px',
+                      }}
+                    />
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <input
+                        type="text"
+                        value={act.expectedPassword}
+                        placeholder="正確密碼"
+                        onChange={(e) => {
+                          const nextActs = [...evt.actions];
+                          nextActs[idx] = { ...act, expectedPassword: e.target.value };
+                          updateEvent({ ...evt, actions: nextActs });
+                        }}
+                        style={{
+                          flex: 1,
+                          background: '#171b24',
+                          color: '#e6e2d8',
+                          border: '1px solid #2d3548',
+                          borderRadius: 4,
+                          fontSize: 11,
+                          padding: '2px 6px',
+                        }}
+                      />
+                      <input
+                        type="text"
+                        value={act.onSuccessFlagKey ?? ''}
+                        placeholder="答對設定 Flag（選填）"
+                        onChange={(e) => {
+                          const nextActs = [...evt.actions];
+                          nextActs[idx] = {
+                            ...act,
+                            onSuccessFlagKey: e.target.value || undefined,
+                          };
+                          updateEvent({ ...evt, actions: nextActs });
+                        }}
+                        style={{
+                          flex: 1,
+                          background: '#171b24',
+                          color: '#e6e2d8',
+                          border: '1px solid #2d3548',
+                          borderRadius: 4,
+                          fontSize: 11,
+                          padding: '2px 6px',
+                        }}
+                      />
+                    </div>
+                  </div>
                 )}
               </div>
             ))}

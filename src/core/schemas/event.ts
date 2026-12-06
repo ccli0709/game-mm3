@@ -83,6 +83,30 @@ export const ActionSchema = z.discriminatedUnion('type', [
     type: z.literal('open_shop'),
     shopId: z.string().min(1),
   }),
+  z.object({
+    type: z.literal('prompt_password'),
+    promptText: z.string().min(1),
+    expectedPassword: z.string().min(1),
+    successText: z.string().optional(),
+    wrongText: z.string().optional(),
+    onSuccessFlagKey: z.string().optional(),
+    onSuccessOpenEdge: z
+      .object({
+        mapId: z.string().min(1),
+        x: z.number().int().min(0),
+        y: z.number().int().min(0),
+        edge: FacingSchema,
+      })
+      .optional(),
+    onSuccessTeleport: z
+      .object({
+        mapId: z.string().min(1),
+        x: z.number().int().min(0),
+        y: z.number().int().min(0),
+        facing: FacingSchema.optional(),
+      })
+      .optional(),
+  }),
 ]);
 
 /** 地圖事件定義（TCA 模型） */

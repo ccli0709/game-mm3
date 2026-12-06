@@ -55,3 +55,13 @@ export function calculatePhysicalDamage(
   const mitigation = Math.floor(targetArmorClass / 3);
   return Math.max(1, baseWeaponDamage + mightBonus + variance - mitigation);
 }
+
+/** 計算升至下一等級所需累積經驗值（Lv1→Lv2 需 100，Lv2→Lv3 需 200，依此類推） */
+export function getRequiredXpForNextLevel(currentLevel: number): number {
+  return currentLevel * 100;
+}
+
+/** 計算訓練場升級費用（金幣） */
+export function getTrainingCostForNextLevel(currentLevel: number): number {
+  return (currentLevel + 1) * 50;
+}
