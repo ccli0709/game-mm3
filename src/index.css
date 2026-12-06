@@ -245,3 +245,169 @@ body,
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
 }
+
+/* 受傷震動與濺血動畫 */
+@keyframes fx-hit-shake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-6px, 3px);
+  }
+  40% {
+    transform: translate(6px, -3px);
+  }
+  60% {
+    transform: translate(-4px, -2px);
+  }
+  80% {
+    transform: translate(4px, 2px);
+  }
+}
+
+@keyframes fx-blood-splat {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.6);
+  }
+  40% {
+    opacity: 0.85;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes fx-lunge-up {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-10px) scale(1.04);
+  }
+}
+
+@keyframes fx-lunge-down {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(12px) scale(1.06);
+  }
+}
+
+@keyframes fx-slash-sweep {
+  0% {
+    opacity: 0;
+    transform: translate(-20%, -20%) rotate(-35deg) scaleX(0.2);
+  }
+  35% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(-35deg) scaleX(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(20%, 20%) rotate(-35deg) scaleX(0.4);
+  }
+}
+
+@keyframes fx-ranged-bolt {
+  0% {
+    opacity: 0;
+    transform: translateX(-35px) scale(0.8);
+  }
+  30% {
+    opacity: 1;
+    transform: translateX(0) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(35px) scale(0.9);
+  }
+}
+
+@keyframes fx-spell-pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  40% {
+    opacity: 0.95;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+.fx-hit-shake {
+  animation: fx-hit-shake 0.42s ease-out;
+}
+
+.fx-lunge-up {
+  animation: fx-lunge-up 0.36s ease-out;
+}
+
+.fx-lunge-down {
+  animation: fx-lunge-down 0.36s ease-out;
+}
+
+.fx-blood-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(220, 38, 38, 0.72) 0%,
+    rgba(153, 27, 27, 0.45) 45%,
+    transparent 75%
+  );
+  animation: fx-blood-splat 0.48s ease-out forwards;
+  z-index: 5;
+}
+
+.fx-slash-line {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 46%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #fef08a, #ffffff, transparent);
+  box-shadow: 0 0 10px #f59e0b;
+  pointer-events: none;
+  animation: fx-slash-sweep 0.38s ease-out forwards;
+  z-index: 6;
+}
+
+.fx-ranged-streak {
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  top: 48%;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #38bdf8, #ffffff);
+  box-shadow: 0 0 8px #38bdf8;
+  pointer-events: none;
+  animation: fx-ranged-bolt 0.38s ease-out forwards;
+  z-index: 6;
+}
+
+.fx-spell-aura {
+  position: absolute;
+  inset: 4px;
+  border-radius: 8px;
+  border: 2px solid #c084fc;
+  box-shadow: 0 0 16px rgba(192, 132, 252, 0.8), inset 0 0 14px rgba(56, 189, 248, 0.5);
+  pointer-events: none;
+  animation: fx-spell-pulse 0.45s ease-out forwards;
+  z-index: 6;
+}

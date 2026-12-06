@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { assetResolver } from '../../assets/index.ts';
 import type { Database, PartyMember } from '../../core/index.ts';
 import {
   calculateRetreatChance,
   getEquippedWeaponDamage,
+  type CombatAttackType,
   type CombatState,
 } from '../../engine/index.ts';
 import { zhTW } from '../../i18n/zh-TW.ts';
@@ -32,6 +33,95 @@ export function CombatOverlay({
   onCloseResult,
 }: CombatOverlayProps) {
   const [showSpells, setShowSpells] = useState(false);
+
+  const prevEnemyHpRef = useRef<Record<string, number>>({});
+  const seenFxRef = useRef<Set<number>>(new Set());
+  const [hitEnemies, setHitEnemies] = useState<Record<string, number>>({});
+  const [enemyAttackFx, setEnemyAttackFx] = useState<
+    Record<string, { type: CombatAttackType; key: number }>
+  >({});
+  const [partyIncomingFx, setPartyIncomingFx] = useState<{
+    type: CombatAttackType;
+    key: number;
+  } | null>(null);
+
+  // 偵測敵人 HP 減少 -> 觸發濺血與震動
+  useEffect(() => {
+    const damagedIds: string[] = [];
+    for (const enemy of combat.enemies) {
+      const prev = prevEnemyHpRef.current[enemy.instanceId];
+      if (prev !== undefined && enemy.hp < prev) {
+        damagedIds.push(enemy.instanceId);
+      }
+      prevEnemyHpRef.current[enemy.instanceId] = enemy.hp;
+    }
+
+    if (damagedIds.length === 0) return;
+    const stamp = Date.now();
+    let clearTimer = 0;
+    const raf = requestAnimationFrame(() => {
+      setHitEnemies((prev) => {
+        const next = { ...prev };
+        for (const id of damagedIds) next[id] = stamp;
+        return next;
+      });
+      clearTimer = window.setTimeout(() => {
+        setHitEnemies((prev) => {
+          const next = { ...prev };
+          for (const id of damagedIds) {
+            if (next[id] === stamp) delete next[id];
+          }
+          return next;
+        });
+      }, 480);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (clearTimer) window.clearTimeout(clearTimer);
+    };
+  }, [combat.enemies]);
+
+  // 偵測敵人或我方的攻擊行為 -> 依攻擊類型顯示行為動畫
+  useEffect(() => {
+    const fresh = combat.recentFx.filter((fx) => !seenFxRef.current.has(fx.id));
+    if (fresh.length === 0) return;
+
+    for (const fx of fresh) seenFxRef.current.add(fx.id);
+
+    const enemyActs = fresh.filter((fx) => fx.actorKind === 'enemy');
+    const partyActs = fresh.filter((fx) => fx.actorKind === 'party');
+
+    let clearTimer = 0;
+    const raf = requestAnimationFrame(() => {
+      if (enemyActs.length > 0) {
+        setEnemyAttackFx((prev) => {
+          const next = { ...prev };
+          for (const fx of enemyActs) {
+            next[fx.actorId] = { type: fx.attackType, key: fx.id };
+          }
+          return next;
+        });
+      }
+      if (partyActs.length > 0) {
+        const last = partyActs[partyActs.length - 1];
+        setPartyIncomingFx({ type: last.attackType, key: last.id });
+      }
+      clearTimer = window.setTimeout(() => {
+        setEnemyAttackFx((prev) => {
+          const next = { ...prev };
+          for (const fx of enemyActs) {
+            if (next[fx.actorId]?.key === fx.id) delete next[fx.actorId];
+          }
+          return next;
+        });
+        setPartyIncomingFx(null);
+      }, 460);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (clearTimer) window.clearTimeout(clearTimer);
+    };
+  }, [combat.recentFx]);
 
   const currentActor = combat.turnQueue[combat.currentTurnIndex];
   const activeMember =
@@ -91,9 +181,10 @@ export function CombatOverlay({
         )}
       </div>
 
-      {/* 中央敵人狀態展示區（僅顯示，不提供手動指定目標） */}
+      {/* 中央敵人狀態展示區（含受傷濺血震動 & 攻擊行為動畫） */}
       <div
         style={{
+          position: 'relative',
           display: 'flex',
           justifyContent: 'center',
           gap: 16,
@@ -101,12 +192,28 @@ export function CombatOverlay({
           flex: 1,
         }}
       >
+        {partyIncomingFx?.type === 'melee' && (
+          <div key={partyIncomingFx.key} className="fx-slash-line" />
+        )}
+        {partyIncomingFx?.type === 'ranged' && (
+          <div key={partyIncomingFx.key} className="fx-ranged-streak" />
+        )}
+        {partyIncomingFx?.type === 'spell' && (
+          <div key={partyIncomingFx.key} className="fx-spell-aura" />
+        )}
+
         {combat.enemies.map((enemy) => {
           const isDead = enemy.hp <= 0;
+          const isHit = Boolean(hitEnemies[enemy.instanceId]);
+          const enemyAct = enemyAttackFx[enemy.instanceId];
+
           return (
             <div
               key={enemy.instanceId}
+              className={`${isHit ? 'fx-hit-shake' : ''} ${enemyAct ? 'fx-lunge-down' : ''}`}
               style={{
+                position: 'relative',
+                overflow: 'hidden',
                 background: 'rgba(23, 27, 36, 0.78)',
                 border: '1px solid #2d3548',
                 borderRadius: 8,
@@ -117,6 +224,16 @@ export function CombatOverlay({
                 textAlign: 'center',
               }}
             >
+              {isHit && (
+                <div key={hitEnemies[enemy.instanceId]} className="fx-blood-overlay" />
+              )}
+              {enemyAct?.type === 'melee' && (
+                <div key={enemyAct.key} className="fx-slash-line" />
+              )}
+              {enemyAct?.type === 'ranged' && (
+                <div key={enemyAct.key} className="fx-ranged-streak" />
+              )}
+
               <img
                 src={assetResolver.getDataUrl(enemy.spriteAssetId)}
                 alt={enemy.name}

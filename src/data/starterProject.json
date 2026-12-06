@@ -3282,6 +3282,28 @@
             "goblin_scout"
           ],
           "respawnable": false
+        },
+        {
+          "id": "spawn_1796570958205",
+          "position": {
+            "x": 1,
+            "y": 10
+          },
+          "monsterIds": [
+            "goblin_scout"
+          ],
+          "respawnable": false
+        },
+        {
+          "id": "spawn_1796570960876",
+          "position": {
+            "x": 4,
+            "y": 11
+          },
+          "monsterIds": [
+            "goblin_scout"
+          ],
+          "respawnable": false
         }
       ]
     },
@@ -9156,6 +9178,81 @@
           "onSuccessFlagKey": "riddle_mirror_solved"
         }
       ]
+    },
+    {
+      "id": "evt_1796568726369",
+      "name": "事件 (12, 10)",
+      "mapId": "town_fountain",
+      "x": 12,
+      "y": 10,
+      "trigger": "on_interact",
+      "repeatable": false,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "open_shop",
+          "shopId": "town_temple"
+        }
+      ],
+      "spriteAssetId": "building_temple"
+    },
+    {
+      "id": "evt_1796571932660",
+      "name": "事件 (2, 7)",
+      "mapId": "town_fountain",
+      "x": 2,
+      "y": 7,
+      "trigger": "on_interact",
+      "repeatable": false,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "show_dialog",
+          "speaker": "系統",
+          "text": "這是一個新事件。"
+        }
+      ],
+      "spriteAssetId": "npc_ghost_warrior"
+    },
+    {
+      "id": "evt_1796571941653",
+      "name": "事件 (12, 6)",
+      "mapId": "town_fountain",
+      "x": 12,
+      "y": 6,
+      "trigger": "on_interact",
+      "repeatable": false,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "show_dialog",
+          "speaker": "系統",
+          "text": "這是一個新事件。"
+        }
+      ],
+      "spriteAssetId": "npc_villager_female"
+    },
+    {
+      "id": "evt_1796571952600",
+      "name": "事件 (9, 5)",
+      "mapId": "town_fountain",
+      "x": 9,
+      "y": 5,
+      "trigger": "on_interact",
+      "repeatable": false,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "show_dialog",
+          "speaker": "系統",
+          "text": "這是一個新事件。"
+        }
+      ],
+      "spriteAssetId": "npc_villager_male"
     }
   ],
   "quests": [

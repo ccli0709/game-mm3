@@ -206,15 +206,27 @@ export function EventBlockEditor({
                 }}
               >
                 <option value="">無圖示</option>
-                <option value="npc_elder">長老 (NPC)</option>
+                <option value="npc_elder">NPC - 長老</option>
+                <option value="npc_villager_male">NPC - 男村民</option>
+                <option value="npc_villager_female">NPC - 女村民</option>
+                <option value="npc_villager_elder">NPC - 老人村民</option>
+                <option value="npc_goblin_male">NPC - 男哥布林</option>
+                <option value="npc_goblin_female">NPC - 女哥布林</option>
+                <option value="npc_ghost_villager">NPC - 村民亡魂</option>
+                <option value="npc_ghost_warrior">NPC - 戰士亡魂</option>
                 <option value="building_blacksmith">鐵匠鋪 / 商店</option>
                 <option value="building_temple">神殿</option>
                 <option value="building_training">訓練場</option>
                 <option value="building_guild">魔法公會</option>
                 <option value="building_trainer">導師學院</option>
                 <option value="building_tavern">冒險者酒館</option>
-                <option value="monster_goblin">哥布林</option>
-                <option value="monster_skeleton">骷髏兵</option>
+                {project.assets.customTextures
+                  .filter((t) => t.category === 'monster')
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      自訂 - {t.name} ({t.id})
+                    </option>
+                  ))}
               </select>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -10,7 +10,6 @@ import {
   RotateCcw,
   RotateCw,
   Tent,
-  Users,
 } from 'lucide-react';
 import { zhTW } from '../i18n/zh-TW.ts';
 import { isFacingTarget } from '../engine/index.ts';
@@ -47,7 +46,6 @@ export function PlayView() {
     resolvePendingTeleport,
     submitPasswordPrompt,
     cancelPasswordPrompt,
-    openShop,
     closeShop,
     buyShopItem,
     sellShopItem,
@@ -72,6 +70,20 @@ export function PlayView() {
   const [showQuests, setShowQuests] = useState(false);
   const [showHirelings, setShowHirelings] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const [viewportHitFx, setViewportHitFx] = useState(false);
+  const prevTotalHpRef = useRef<number | null>(null);
+
+  // 隊伍總 HP 減少時，讓主視窗產生短暫受擊震動與濺血感
+  useEffect(() => {
+    const totalHp = save.party.reduce((sum, m) => sum + m.hp.current, 0);
+    const prev = prevTotalHpRef.current;
+    prevTotalHpRef.current = totalHp;
+    if (prev !== null && totalHp < prev) {
+      setViewportHitFx(true);
+      const timer = window.setTimeout(() => setViewportHitFx(false), 450);
+      return () => window.clearTimeout(timer);
+    }
+  }, [save.party]);
 
   const currentMap =
     project.maps.find((m) => m.id === save.mapId) ?? project.maps[0];
@@ -145,7 +157,8 @@ export function PlayView() {
   return (
     <div className="play-layout">
       {/* 左側第一人稱主視窗 */}
-      <div className="viewport-wrap">
+      <div className={`viewport-wrap ${viewportHitFx ? 'fx-hit-shake' : ''}`}>
+        {viewportHitFx && <div className="fx-blood-overlay" />}
         <FirstPersonViewport
           map={currentMap}
           position={save.position}
@@ -281,51 +294,23 @@ export function PlayView() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <button type="button" className="btn btn-primary" onClick={interact}>
-            <Hand size={14} /> 互動 (空白)
+            <Hand size={14} /> {zhTW.hud.interact}（空白鍵）
           </button>
-          <button type="button" className="btn" onClick={restParty}>
-            <Tent size={14} /> {zhTW.hud.rest}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => setShowQuests(true)}
-          >
-            <BookOpen size={14} /> {zhTW.hud.questLog}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={!isInTown}
-            title={isInTown ? '開啟冒險者酒館' : '只能在城鎮地圖招募傭兵'}
-            onClick={() => setShowHirelings(true)}
-          >
-            <Users size={14} /> 冒險者酒館
-          </button>
-        </div>
-
-        {isInTown && project.database.shops.length > 0 && (
-          <div className="panel-box">
-            <div className="panel-title">
-              <span>城鎮設施</span>
-            </div>
-            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              {project.database.shops.map((shop) => (
-                <button
-                  key={shop.id}
-                  type="button"
-                  className="btn"
-                  style={{ fontSize: 11, padding: '4px 8px' }}
-                  onClick={() => openShop(shop.id)}
-                >
-                  {shop.name}
-                </button>
-              ))}
-            </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            <button type="button" className="btn" onClick={restParty}>
+              <Tent size={14} /> {zhTW.hud.rest}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setShowQuests(true)}
+            >
+              <BookOpen size={14} /> {zhTW.hud.questLog}
+            </button>
           </div>
-        )}
+        </div>
       </aside>
 
       {/* 底部 6 人隊伍狀態列 */}
@@ -333,6 +318,7 @@ export function PlayView() {
         party={save.party}
         classes={project.database.classes}
         activeMemberId={activeMemberId}
+        recentFx={combat?.recentFx}
         canRecruit={isInTown}
         onSelectMember={(id) => setSelectedMemberId(id)}
         onOpenTavern={() => setShowHirelings(true)}
@@ -377,6 +363,17 @@ export function PlayView() {
       {activeShopId && (() => {
         const shop = project.database.shops.find((s) => s.id === activeShopId);
         if (!shop) return null;
+        if (shop.type === 'tavern') {
+          return (
+            <HirelingModal
+              database={project.database}
+              save={save}
+              isInTown={isInTown}
+              onRecruit={recruitHireling}
+              onClose={closeShop}
+            />
+          );
+        }
         return (
           <ShopModal
             shop={shop}

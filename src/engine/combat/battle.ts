@@ -30,14 +30,33 @@ export interface TurnActor {
   initiative: number;
 }
 
+export type CombatAttackType = 'melee' | 'ranged' | 'spell';
+
+export interface CombatActionFx {
+  id: number;
+  actorKind: 'party' | 'enemy';
+  actorId: string;
+  attackType: CombatAttackType;
+}
+
+let fxCounter = 1;
+function nextFx(
+  actorKind: 'party' | 'enemy',
+  actorId: string,
+  attackType: CombatAttackType,
+): CombatActionFx {
+  return { id: fxCounter++, actorKind, actorId, attackType };
+}
+
 export interface CombatState {
   active: boolean;
-  distance: number; // >= 1: 遠距階段, 0: 近戰階段
+  distance: number; // >= 2: 遠距階段, 0~1: 近戰階段
   enemies: CombatEnemy[];
   turnQueue: TurnActor[];
   currentTurnIndex: number;
   defendingPartyIds: string[];
   logs: string[];
+  recentFx: CombatActionFx[];
   result: 'ongoing' | 'victory' | 'defeat' | 'retreated';
   spawnId?: string;
 }
@@ -72,6 +91,7 @@ export function createCombatState(
     currentTurnIndex: 0,
     defendingPartyIds: [],
     logs: [phaseMsg],
+    recentFx: [],
     result: 'ongoing',
     spawnId,
   };
@@ -176,6 +196,10 @@ export function performPartyAttack(
     ...combat,
     enemies: updatedEnemies,
     logs: [...combat.logs, log],
+    recentFx: [
+      ...combat.recentFx.slice(-5),
+      nextFx('party', member.id, mode),
+    ],
   });
 }
 
@@ -238,7 +262,15 @@ export function performPartySpell(
   }
 
   return {
-    combat: checkCombatEnd({ ...combat, enemies: nextEnemies, logs }),
+    combat: checkCombatEnd({
+      ...combat,
+      enemies: nextEnemies,
+      logs,
+      recentFx: [
+        ...combat.recentFx.slice(-5),
+        nextFx('party', caster.id, 'spell'),
+      ],
+    }),
     party: nextParty,
   };
 }
@@ -287,6 +319,7 @@ export function performEnemyTurn(
       : m,
   );
 
+  const attackType: CombatAttackType = combat.distance >= 2 ? 'ranged' : 'melee';
   const attackMode = combat.distance >= 2 ? '遠距射擊' : '猛擊';
   const nextLogs = [
     ...combat.logs,
@@ -298,6 +331,10 @@ export function performEnemyTurn(
     combat: {
       ...combat,
       logs: nextLogs,
+      recentFx: [
+        ...combat.recentFx.slice(-5),
+        nextFx('enemy', enemy.instanceId, attackType),
+      ],
       result: allDead ? 'defeat' : combat.result,
       active: !allDead,
     },

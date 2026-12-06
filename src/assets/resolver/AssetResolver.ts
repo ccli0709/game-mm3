@@ -227,6 +227,110 @@ const BUILTIN_GENERATORS: Record<string, PixelDrawFn> = {
     ctx.fillStyle = '#d4af37';
     ctx.fillRect(20, 14, 3, 5);
   },
+  npc_villager_male: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 短髮、粗布衣、長褲
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(11, 5, 10, 3);
+    ctx.fillStyle = '#f2c6a0';
+    ctx.fillRect(11, 8, 10, 7);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(13, 10, 2, 2);
+    ctx.fillRect(17, 10, 2, 2);
+    ctx.fillStyle = '#8d6e4c';
+    ctx.fillRect(9, 15, 14, 9);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(10, 24, 5, 6);
+    ctx.fillRect(17, 24, 5, 6);
+  },
+  npc_villager_female: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 長髮、洋裝長裙
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(9, 5, 14, 10);
+    ctx.fillStyle = '#f2c6a0';
+    ctx.fillRect(11, 8, 10, 7);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(13, 10, 2, 2);
+    ctx.fillRect(17, 10, 2, 2);
+    ctx.fillStyle = '#be4d6b';
+    ctx.fillRect(9, 15, 14, 14);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(11, 19, 10, 2);
+  },
+  npc_villager_elder: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 白髮、駝背長袍與拐杖
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(10, 5, 12, 4);
+    ctx.fillStyle = '#f2c6a0';
+    ctx.fillRect(11, 9, 10, 6);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(12, 13, 8, 5);
+    ctx.fillStyle = '#57534e';
+    ctx.fillRect(9, 16, 13, 13);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(23, 11, 2, 18);
+  },
+  npc_goblin_male: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 綠皮尖耳、背心與皮腰帶
+    ctx.fillStyle = '#4f8f3b';
+    ctx.fillRect(10, 6, 12, 9);
+    ctx.fillRect(6, 8, 4, 3);
+    ctx.fillRect(22, 8, 4, 3);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(12, 10, 2, 2);
+    ctx.fillRect(18, 10, 2, 2);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(10, 15, 12, 10);
+    ctx.fillStyle = '#4f8f3b';
+    ctx.fillRect(11, 25, 4, 5);
+    ctx.fillRect(17, 25, 4, 5);
+  },
+  npc_goblin_female: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 綠皮尖耳、頭巾與布裙
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(10, 4, 12, 4);
+    ctx.fillStyle = '#5da846';
+    ctx.fillRect(10, 7, 12, 8);
+    ctx.fillRect(6, 9, 4, 3);
+    ctx.fillRect(22, 9, 4, 3);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(12, 10, 2, 2);
+    ctx.fillRect(18, 10, 2, 2);
+    ctx.fillStyle = '#a16207';
+    ctx.fillRect(9, 15, 14, 12);
+  },
+  npc_ghost_villager: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 半透明青白幽靈
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.78)';
+    ctx.fillRect(10, 6, 12, 18);
+    ctx.fillRect(8, 14, 16, 12);
+    ctx.fillStyle = 'rgba(125, 211, 252, 0.45)';
+    ctx.fillRect(9, 25, 4, 4);
+    ctx.fillRect(19, 25, 4, 4);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(12, 10, 2, 3);
+    ctx.fillRect(18, 10, 2, 3);
+  },
+  npc_ghost_warrior: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 幽藍鎧甲戰士亡魂 + 靈氣長劍
+    ctx.fillStyle = 'rgba(147, 197, 253, 0.82)';
+    ctx.fillRect(10, 5, 12, 10);
+    ctx.fillRect(8, 15, 16, 13);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(11, 9, 10, 3);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(13, 10, 2, 2);
+    ctx.fillRect(17, 10, 2, 2);
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.9)';
+    ctx.fillRect(25, 8, 2, 16);
+    ctx.fillRect(23, 18, 6, 2);
+  },
   portrait_knight: (ctx, s) => {
     ctx.fillStyle = '#253247';
     ctx.fillRect(0, 0, s, s);
@@ -324,5 +428,37 @@ export class AssetResolver {
     return texture;
   }
 }
+
+export interface BuiltinAssetEntry {
+  id: string;
+  name: string;
+  category: CustomAssetMeta['category'];
+}
+
+/** 內建 3D 圖示與貼圖清單（供後台 3D 圖示管理畫面顯示） */
+export const BUILTIN_ASSET_CATALOG: BuiltinAssetEntry[] = [
+  { id: 'npc_elder', name: 'NPC - 長老', category: 'monster' },
+  { id: 'npc_villager_male', name: 'NPC - 男村民', category: 'monster' },
+  { id: 'npc_villager_female', name: 'NPC - 女村民', category: 'monster' },
+  { id: 'npc_villager_elder', name: 'NPC - 老人村民', category: 'monster' },
+  { id: 'npc_goblin_male', name: 'NPC - 男哥布林', category: 'monster' },
+  { id: 'npc_goblin_female', name: 'NPC - 女哥布林', category: 'monster' },
+  { id: 'npc_ghost_villager', name: 'NPC - 村民亡魂', category: 'monster' },
+  { id: 'npc_ghost_warrior', name: 'NPC - 戰士亡魂', category: 'monster' },
+  { id: 'building_blacksmith', name: '設施 - 鐵匠鋪 / 商店', category: 'monster' },
+  { id: 'building_temple', name: '設施 - 神殿', category: 'monster' },
+  { id: 'building_training', name: '設施 - 訓練場', category: 'monster' },
+  { id: 'building_guild', name: '設施 - 魔法公會', category: 'monster' },
+  { id: 'building_trainer', name: '設施 - 導師學院', category: 'monster' },
+  { id: 'building_tavern', name: '設施 - 冒險者酒館', category: 'monster' },
+  { id: 'monster_goblin', name: '怪物 - 哥布林斥候', category: 'monster' },
+  { id: 'monster_skeleton', name: '怪物 - 地窖骷髏兵', category: 'monster' },
+  { id: 'wall_stone', name: '牆面 - 地下城石牆', category: 'wall' },
+  { id: 'wall_town', name: '牆面 - 城鎮木屋牆', category: 'wall' },
+  { id: 'wall_door', name: '牆面 - 木門', category: 'wall' },
+  { id: 'floor_grass', name: '地板 - 草地', category: 'floor' },
+  { id: 'floor_stone', name: '地板 - 石板', category: 'floor' },
+  { id: 'floor_water', name: '地板 - 水域', category: 'floor' },
+];
 
 export const assetResolver = new AssetResolver();
