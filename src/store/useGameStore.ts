@@ -90,6 +90,8 @@ interface GameStoreState {
   templeHealMember: (memberId: string) => void;
   templeDonate: () => void;
   trainPartyMember: (memberId: string, maxLevel?: number) => void;
+  learnGuildSpell: (memberId: string, spellId: string, shopId: string) => void;
+  learnTrainerSkill: (memberId: string, skillId: string) => void;
   clearSystemMessage: () => void;
 
   combatAttack: (mode: 'melee' | 'ranged') => void;
@@ -306,7 +308,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   pendingPassword: null,
   activeShopId: null,
   defeatedSpawnIds: [],
-  systemMessage: '歡迎來到湧泉鎮！使用 W/Q/S/E 移動轉向、A/D 平移，空白鍵互動。',
+  systemMessage: '歡迎來到泉頂鎮！使用 W/Q/S/E 移動轉向、A/D 平移，空白鍵互動。',
   bumpEvent: null,
   lastSavedAt: null,
   wizardEyeActive: false,
@@ -988,6 +990,91 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         ),
       },
       systemMessage: `恭喜！${member.name} 晉升至 Lv.${nextLevel}！`,
+    });
+  },
+
+  learnGuildSpell: (memberId, spellId, shopId) => {
+    const { project, save } = get();
+    const shop = project.database.shops.find((s) => s.id === shopId);
+    const member = save.party.find((m) => m.id === memberId);
+    const spell = project.database.spells.find((s) => s.id === spellId);
+    const classDef = member
+      ? project.database.classes.find((c) => c.id === member.classId)
+      : undefined;
+    if (!shop || !member || !spell || !classDef) return;
+
+    if (shop.requiredItemId) {
+      const hasPass = save.party.some((m) =>
+        m.inventory.some((slot) => slot.itemId === shop.requiredItemId),
+      );
+      if (!hasPass) {
+        const passName =
+          project.database.items.find((i) => i.id === shop.requiredItemId)
+            ?.name ?? shop.requiredItemId;
+        set({ systemMessage: `需要持有「${passName}」才能學習公會法術！` });
+        return;
+      }
+    }
+
+    if (classDef.magicSchool !== spell.school) {
+      set({
+        systemMessage: `${classDef.name} 無法學習此學派法術！`,
+      });
+      return;
+    }
+
+    if (member.spellIds.includes(spellId)) {
+      set({ systemMessage: `${member.name} 已經學會「${spell.name}」了。` });
+      return;
+    }
+
+    const cost = spell.level * 100;
+    if (save.gold < cost) {
+      set({ systemMessage: `金幣不足（需要 ${cost} 金幣）！` });
+      return;
+    }
+
+    set({
+      save: {
+        ...save,
+        gold: save.gold - cost,
+        party: save.party.map((m) =>
+          m.id === memberId
+            ? { ...m, spellIds: [...m.spellIds, spellId] }
+            : m,
+        ),
+      },
+      systemMessage: `${member.name} 學會了「${spell.name}」！`,
+    });
+  },
+
+  learnTrainerSkill: (memberId, skillId) => {
+    const { project, save } = get();
+    const member = save.party.find((m) => m.id === memberId);
+    const skill = project.database.skills.find((s) => s.id === skillId);
+    if (!member || !skill) return;
+
+    if (member.skillIds.includes(skillId)) {
+      set({ systemMessage: `${member.name} 已經學會「${skill.name}」了。` });
+      return;
+    }
+
+    if (save.gold < skill.learnCost) {
+      set({ systemMessage: `金幣不足（需要 ${skill.learnCost} 金幣）！` });
+      return;
+    }
+
+    set({
+      save: {
+        ...save,
+        gold: save.gold - skill.learnCost,
+        party: save.party.map((m) =>
+          m.id === memberId
+            ? { ...m, skillIds: [...m.skillIds, skillId] }
+            : m,
+        ),
+      },
+      systemMessage: `${member.name} 習得技能「${skill.name}」！`,
     });
   },
 

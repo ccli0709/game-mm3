@@ -1,7 +1,7 @@
 {
   "meta": {
     "version": "1.0.0",
-    "title": "湧泉鎮的試煉",
+    "title": "泉頂鎮的試煉",
     "author": "系統預設範本",
     "startMapId": "town_fountain",
     "startPosition": {
@@ -242,10 +242,18 @@
       {
         "id": "crypt_key",
         "name": "古老地窖鑰匙",
-        "description": "刻有湧泉鎮徽記的銅製鑰匙，似乎能打開北方的鐵門。",
+        "description": "刻有泉頂鎮徽記的銅製鑰匙，似乎能打開北方的鐵門。",
         "type": "quest_key",
         "iconAssetId": "item_key",
         "price": 0
+      },
+      {
+        "id": "crow_guild_pass",
+        "name": "烏鴉魔法公會會員證",
+        "description": "進入烏鴉魔法公會學習法術的憑證。",
+        "type": "quest_key",
+        "iconAssetId": "item_key",
+        "price": 50
       }
     ],
     "monsters": [
@@ -345,20 +353,21 @@
     "shops": [
       {
         "id": "town_blacksmith",
-        "name": "湧泉鎮鐵匠鋪",
+        "name": "鐵匠鋪",
         "type": "blacksmith",
         "itemIds": [
           "iron_sword",
           "oak_bow",
           "leather_armor",
-          "healing_potion"
+          "healing_potion",
+          "crow_guild_pass"
         ],
         "spellIds": [],
         "skillIds": []
       },
       {
         "id": "town_temple",
-        "name": "綠葉神殿",
+        "name": "神殿",
         "type": "temple",
         "itemIds": [],
         "spellIds": [],
@@ -366,19 +375,47 @@
       },
       {
         "id": "town_training",
-        "name": "湧泉鎮訓練場",
+        "name": "訓練場",
         "type": "training",
         "itemIds": [],
         "spellIds": [],
         "skillIds": [],
         "maxLevel": 10
+      },
+      {
+        "id": "guild_crow",
+        "name": "烏鴉魔法公會",
+        "type": "guild",
+        "itemIds": [],
+        "spellIds": [
+          "magic_arrow",
+          "fireball",
+          "first_aid",
+          "group_heal",
+          "wizard_eye",
+          "lloyds_beacon"
+        ],
+        "skillIds": [],
+        "requiredItemId": "crow_guild_pass"
+      },
+      {
+        "id": "trainer_town",
+        "name": "導師學院",
+        "type": "trainer",
+        "itemIds": [],
+        "spellIds": [],
+        "skillIds": [
+          "cartography",
+          "thievery",
+          "mountaineer"
+        ]
       }
     ]
   },
   "maps": [
     {
       "id": "town_fountain",
-      "name": "湧泉鎮",
+      "name": "泉頂鎮",
       "type": "town",
       "width": 16,
       "height": 16,
@@ -1052,8 +1089,8 @@
             }
           },
           {
-            "floorType": "teleporter",
-            "floorTextureId": "floor_stone",
+            "floorType": "grass",
+            "floorTextureId": "floor_grass",
             "wallTextureId": "wall_town",
             "edges": {
               "N": "none",
@@ -6121,7 +6158,7 @@
         {
           "id": "crypt_boss_1",
           "position": {
-            "x": 8,
+            "x": 7,
             "y": 3
           },
           "monsterIds": [
@@ -6131,6 +6168,2865 @@
           "respawnable": false
         }
       ]
+    },
+    {
+      "id": "map_1796565617184",
+      "name": "新地圖 3",
+      "type": "dungeon",
+      "width": 16,
+      "height": 16,
+      "ambientLight": 0.85,
+      "tiles": [
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "wall",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "none",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ],
+        [
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "wall",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "none"
+            }
+          },
+          {
+            "floorType": "stone",
+            "floorTextureId": "floor_stone",
+            "wallTextureId": "wall_stone",
+            "edges": {
+              "N": "none",
+              "S": "wall",
+              "W": "none",
+              "E": "wall"
+            }
+          }
+        ]
+      ],
+      "spawns": []
     }
   ],
   "events": [
@@ -6148,8 +9044,8 @@
       "actions": [
         {
           "type": "show_dialog",
-          "speaker": "湧泉鎮長老",
-          "text": "歡迎來到湧泉鎮！鎮外北方出現了古老地窖的入口，拿著這把銅鑰匙去調查吧。東邊樹林裡還有哥布林在遊蕩，小心遠距箭矢！"
+          "speaker": "泉頂鎮長老",
+          "text": "歡迎來到泉頂鎮！鎮外北方出現了古老地窖的入口，拿著這把銅鑰匙去調查吧。東邊樹林裡還有哥布林在遊蕩，小心遠距箭矢！"
         },
         {
           "type": "give_item",
@@ -6185,7 +9081,7 @@
     },
     {
       "id": "evt_exit_crypt",
-      "name": "返回湧泉鎮",
+      "name": "返回泉頂鎮",
       "mapId": "dungeon_crypt",
       "x": 7,
       "y": 15,
@@ -6241,26 +9137,6 @@
       ]
     },
     {
-      "id": "evt_1796539212946",
-      "name": "事件 (12, 3)",
-      "mapId": "town_fountain",
-      "x": 12,
-      "y": 3,
-      "trigger": "on_interact",
-      "repeatable": true,
-      "conditionMode": "all",
-      "conditions": [],
-      "actions": [
-        {
-          "type": "teleport",
-          "mapId": "dungeon_crypt",
-          "x": 0,
-          "y": 0,
-          "confirmText": "地上有門，是否進入？"
-        }
-      ]
-    },
-    {
       "id": "evt_riddle_mirror",
       "name": "古鏡謎語",
       "mapId": "town_fountain",
@@ -6287,11 +9163,11 @@
       "id": "quest_main_crypt",
       "title": "古老地窖之謎",
       "category": "main",
-      "summary": "接受湧泉鎮長老的委託，探索北方地窖並解開深處的秘密。",
+      "summary": "接受泉頂鎮長老的委託，探索北方地窖並解開深處的秘密。",
       "stages": [
         {
           "index": 0,
-          "description": "在湧泉鎮北方取得地窖鑰匙並前往入口。",
+          "description": "在泉頂鎮北方取得地窖鑰匙並前往入口。",
           "requiredFlagKey": "quest_crypt_started",
           "requiredFlagValue": true
         },

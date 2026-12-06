@@ -16,6 +16,8 @@ interface ShopModalProps {
   onTempleHeal: (memberId: string) => void;
   onTempleDonate: () => void;
   onTrainMember: (memberId: string, maxLevel?: number) => void;
+  onLearnSpell: (memberId: string, spellId: string, shopId: string) => void;
+  onLearnSkill: (memberId: string, skillId: string) => void;
   onClose: () => void;
 }
 
@@ -28,6 +30,8 @@ export function ShopModal({
   onTempleHeal,
   onTempleDonate,
   onTrainMember,
+  onLearnSpell,
+  onLearnSkill,
   onClose,
 }: ShopModalProps) {
   const [selectedMemberId, setSelectedMemberId] = useState(
@@ -283,6 +287,183 @@ export function ShopModal({
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* 魔法公會介面 */}
+        {shop.type === 'guild' && selectedMember && (() => {
+          const requiredItem = shop.requiredItemId
+            ? database.items.find((i) => i.id === shop.requiredItemId)
+            : undefined;
+          const hasPass =
+            !shop.requiredItemId ||
+            save.party.some((m) =>
+              m.inventory.some((s) => s.itemId === shop.requiredItemId),
+            );
+          const memberClass = database.classes.find(
+            (c) => c.id === selectedMember.classId,
+          );
+
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {!hasPass && requiredItem && (
+                <div
+                  className="panel-box"
+                  style={{ borderColor: '#ef4444', color: '#fca5a5', fontSize: 13 }}
+                >
+                  門禁限制：隊伍必須持有 <strong>「{requiredItem.name}」</strong>{' '}
+                  才能在此學習法術（可於鐵匠鋪購買）。
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {save.party.map((m) => {
+                  const cls = database.classes.find((c) => c.id === m.classId);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`btn ${m.id === selectedMember.id ? 'btn-primary' : ''}`}
+                      onClick={() => setSelectedMemberId(m.id)}
+                    >
+                      {m.name} ({cls?.name})
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="panel-box">
+                <div className="panel-title">
+                  <span>公會法術列表</span>
+                  <span>
+                    {selectedMember.name} 學派：
+                    {memberClass?.magicSchool === 'arcane'
+                      ? '秘法'
+                      : memberClass?.magicSchool === 'divine'
+                        ? '神聖'
+                        : '無'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {shop.spellIds.map((spellId) => {
+                    const spell = database.spells.find((s) => s.id === spellId);
+                    if (!spell) return null;
+                    const cost = spell.level * 100;
+                    const learned = selectedMember.spellIds.includes(spell.id);
+                    const schoolMatch = memberClass?.magicSchool === spell.school;
+                    const canLearn =
+                      hasPass && !learned && schoolMatch && save.gold >= cost;
+
+                    return (
+                      <div
+                        key={spell.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          fontSize: 12,
+                          background: '#131722',
+                          padding: '6px 10px',
+                          borderRadius: 4,
+                        }}
+                      >
+                        <div>
+                          <strong>
+                            [{spell.school === 'arcane' ? '秘法' : '神聖'} Lv.
+                            {spell.level}] {spell.name}
+                          </strong>{' '}
+                          <span style={{ color: '#9aa3b2' }}>
+                            ({cost} 金幣 / {spell.spCost} SP)
+                          </span>
+                          <div style={{ fontSize: 11, color: '#9aa3b2' }}>
+                            {spell.description}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={!canLearn}
+                          onClick={() =>
+                            onLearnSpell(selectedMember.id, spell.id, shop.id)
+                          }
+                        >
+                          {learned
+                            ? '已習得'
+                            : !schoolMatch
+                              ? '學派不符'
+                              : '學習'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* 導師學院介面 */}
+        {shop.type === 'trainer' && selectedMember && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {save.party.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`btn ${m.id === selectedMember.id ? 'btn-primary' : ''}`}
+                  onClick={() => setSelectedMemberId(m.id)}
+                >
+                  {m.name}
+                </button>
+              ))}
+            </div>
+
+            <div className="panel-box">
+              <div className="panel-title">
+                <span>可學習次要技能</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {shop.skillIds.map((skillId) => {
+                  const skill = database.skills.find((s) => s.id === skillId);
+                  if (!skill) return null;
+                  const learned = selectedMember.skillIds.includes(skill.id);
+                  const canLearn = !learned && save.gold >= skill.learnCost;
+
+                  return (
+                    <div
+                      key={skill.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 12,
+                        background: '#131722',
+                        padding: '6px 10px',
+                        borderRadius: 4,
+                      }}
+                    >
+                      <div>
+                        <strong>{skill.name}</strong>{' '}
+                        <span style={{ color: '#9aa3b2' }}>
+                          ({skill.learnCost} 金幣)
+                        </span>
+                        <div style={{ fontSize: 11, color: '#9aa3b2' }}>
+                          {skill.description}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={!canLearn}
+                        onClick={() => onLearnSkill(selectedMember.id, skill.id)}
+                      >
+                        {learned ? '已習得' : '學習'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}

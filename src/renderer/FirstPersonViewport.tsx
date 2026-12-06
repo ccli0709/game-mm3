@@ -51,17 +51,42 @@ export function FirstPersonViewport({
   const targetYawRef = useRef(0);
   const bumpProgressRef = useRef(0);
   const bumpDirRef = useRef<{ dx: number; dz: number }>({ dx: 0, dz: 0 });
-  const billboardsRef = useRef<THREE.Sprite[]>([]);
+  const billboardsRef = useRef<
+    Array<{ sprite: THREE.Sprite; tileX: number; tileY: number }>
+  >([]);
+  const playerPosRef = useRef(position);
 
-  // 更新目標攝影機位置與朝向
+  // 更新目標攝影機位置、朝向與同格圖示偏移
   useEffect(() => {
+    playerPosRef.current = position;
     targetPosRef.current.set(
       position.x * TILE_SIZE,
       1.0,
       position.y * TILE_SIZE,
     );
     targetYawRef.current = FACING_YAW[position.facing];
-  }, [position.x, position.y, position.facing]);
+
+    const fwd = BUMP_DELTA[position.facing];
+    for (const entry of billboardsRef.current) {
+      const sameTile =
+        entry.tileX === position.x && entry.tileY === position.y;
+      if (sameTile) {
+        entry.sprite.position.set(
+          entry.tileX * TILE_SIZE + fwd.dx * 0.85,
+          0.85,
+          entry.tileY * TILE_SIZE + fwd.dz * 0.85,
+        );
+        entry.sprite.scale.set(1.05, 1.05, 1);
+      } else {
+        entry.sprite.position.set(
+          entry.tileX * TILE_SIZE,
+          0.85,
+          entry.tileY * TILE_SIZE,
+        );
+        entry.sprite.scale.set(1.4, 1.4, 1);
+      }
+    }
+  }, [position]);
 
   // 觸發撞牆彈回動畫
   useEffect(() => {
@@ -165,6 +190,29 @@ export function FirstPersonViewport({
 
     // 怪物 Billboard Sprites
     billboardsRef.current = [];
+    const registerSprite = (
+      sprite: THREE.Sprite,
+      tileX: number,
+      tileY: number,
+    ) => {
+      const p = playerPosRef.current;
+      const fwd = BUMP_DELTA[p.facing];
+      const sameTile = tileX === p.x && tileY === p.y;
+      if (sameTile) {
+        sprite.position.set(
+          tileX * TILE_SIZE + fwd.dx * 0.85,
+          0.85,
+          tileY * TILE_SIZE + fwd.dz * 0.85,
+        );
+        sprite.scale.set(1.05, 1.05, 1);
+      } else {
+        sprite.position.set(tileX * TILE_SIZE, 0.85, tileY * TILE_SIZE);
+        sprite.scale.set(1.4, 1.4, 1);
+      }
+      scene.add(sprite);
+      billboardsRef.current.push({ sprite, tileX, tileY });
+    };
+
     for (const spawn of map.spawns) {
       if (defeatedSpawnIds.includes(spawn.id)) continue;
       const monsterDef = monsters.find((m) => m.id === spawn.monsterIds[0]);
@@ -175,14 +223,7 @@ export function FirstPersonViewport({
       createdMaterials.push(spriteMat);
 
       const sprite = new THREE.Sprite(spriteMat);
-      sprite.position.set(
-        spawn.position.x * TILE_SIZE,
-        0.85,
-        spawn.position.y * TILE_SIZE,
-      );
-      sprite.scale.set(1.4, 1.4, 1);
-      scene.add(sprite);
-      billboardsRef.current.push(sprite);
+      registerSprite(sprite, spawn.position.x, spawn.position.y);
     }
 
     // 事件 / NPC Billboard Sprites
@@ -193,10 +234,7 @@ export function FirstPersonViewport({
       createdMaterials.push(spriteMat);
 
       const sprite = new THREE.Sprite(spriteMat);
-      sprite.position.set(evt.x * TILE_SIZE, 0.85, evt.y * TILE_SIZE);
-      sprite.scale.set(1.4, 1.4, 1);
-      scene.add(sprite);
-      billboardsRef.current.push(sprite);
+      registerSprite(sprite, evt.x, evt.y);
     }
 
     // Resize 處理（含 ResizeObserver 確保容器尺寸變化時即時更新）

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, RotateCcw, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import type { ProjectData } from '../../core/index.ts';
+import { createStarterProject } from '../../data/index.ts';
 import { exportProjectAsJson } from '../../storage/index.ts';
 import { lintProject, type LintIssue } from './contentLinter.ts';
 
@@ -75,6 +76,20 @@ export function LinterAndExportTab({
             onClick={() => exportProjectAsJson(project)}
           >
             <Download size={14} /> 匯出專案 (.mm3proj.json)
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              const starter = createStarterProject();
+              onUpdateProject((prev) => ({
+                ...prev,
+                database: starter.database,
+              }));
+            }}
+            title="將烏鴉魔法公會、導師學院與新道具同步進目前專案，保留你的地圖與事件"
+          >
+            <RefreshCw size={14} /> 同步預設資料庫（保留地圖與事件）
           </button>
           <button
             type="button"

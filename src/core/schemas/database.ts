@@ -126,6 +126,7 @@ export const ShopDefSchema = z.object({
   spellIds: z.array(z.string()).default([]),
   skillIds: z.array(z.string()).default([]),
   maxLevel: z.number().int().min(1).optional(),
+  requiredItemId: z.string().optional(),
 });
 
 /** 資料庫總表 */

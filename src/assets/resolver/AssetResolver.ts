@@ -151,6 +151,82 @@ const BUILTIN_GENERATORS: Record<string, PixelDrawFn> = {
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(23, 6, 4, 3);
   },
+  building_blacksmith: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 鐵砧底座與砧面
+    ctx.fillStyle = '#4a5568';
+    ctx.fillRect(8, 20, 16, 6);
+    ctx.fillRect(12, 16, 8, 4);
+    ctx.fillStyle = '#718096';
+    ctx.fillRect(6, 12, 20, 5);
+    // 鐵鎚與火花
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fillRect(15, 4, 2, 8);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(11, 3, 10, 3);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(8, 9, 2, 2);
+    ctx.fillRect(22, 8, 2, 2);
+  },
+  building_temple: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 石柱祭壇
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(7, 24, 18, 4);
+    ctx.fillRect(11, 14, 10, 10);
+    // 金色聖徽
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(15, 4, 2, 12);
+    ctx.fillRect(11, 8, 10, 2);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(14, 7, 4, 4);
+  },
+  building_training: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 木靶支架與盾牌
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(15, 6, 2, 22);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(9, 10, 14, 12);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(11, 12, 10, 8);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(14, 14, 4, 4);
+  },
+  building_guild: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 魔法水晶柱
+    ctx.fillStyle = '#4c1d95';
+    ctx.fillRect(10, 16, 12, 12);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(12, 5, 8, 11);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(14, 7, 4, 6);
+  },
+  building_trainer: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 書架與卷軸
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(7, 6, 18, 22);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(10, 9, 12, 6);
+    ctx.fillRect(10, 18, 12, 6);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(10, 11, 8, 2);
+    ctx.fillRect(10, 20, 10, 2);
+  },
+  building_tavern: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 酒館木牌與酒杯
+    ctx.fillStyle = '#6b3e1b';
+    ctx.fillRect(7, 6, 18, 20);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(11, 12, 9, 10);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(11, 10, 9, 3);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(20, 14, 3, 5);
+  },
   portrait_knight: (ctx, s) => {
     ctx.fillStyle = '#253247';
     ctx.fillRect(0, 0, s, s);

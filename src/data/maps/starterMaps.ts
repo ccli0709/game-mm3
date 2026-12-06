@@ -13,7 +13,7 @@ function createTile(
   };
 }
 
-/** 建立 16x16 新手城鎮：湧泉鎮 */
+/** 建立 16x16 新手城鎮：泉頂鎮 */
 export function createStarterTownMap(): MapData {
   const width = 16;
   const height = 16;
@@ -55,7 +55,7 @@ export function createStarterTownMap(): MapData {
 
   return {
     id: 'town_fountain',
-    name: '湧泉鎮',
+    name: '泉頂鎮',
     type: 'town',
     width,
     height,
@@ -91,7 +91,7 @@ export function createStarterDungeonMap(): MapData {
       if (y === 7) {
         tile.edges.N = x === 8 ? 'locked_door' : 'wall';
       }
-      // 回到湧泉鎮的出口（x = 7, y = 15）
+      // 回到泉頂鎮的出口（x = 7, y = 15）
       if (x === 7 && y === 15) {
         tile.edges.S = 'door';
       }

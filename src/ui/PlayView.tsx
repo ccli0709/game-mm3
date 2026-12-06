@@ -54,6 +54,8 @@ export function PlayView() {
     templeHealMember,
     templeDonate,
     trainPartyMember,
+    learnGuildSpell,
+    learnTrainerSkill,
     toggleEquipItem,
     useInventoryItem,
     dropInventoryItem,
@@ -385,6 +387,8 @@ export function PlayView() {
             onTempleHeal={templeHealMember}
             onTempleDonate={templeDonate}
             onTrainMember={trainPartyMember}
+            onLearnSpell={learnGuildSpell}
+            onLearnSkill={learnTrainerSkill}
             onClose={closeShop}
           />
         );
