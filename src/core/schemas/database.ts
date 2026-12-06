@@ -1,0 +1,140 @@
+import { z } from 'zod';
+import { StatsSchema } from './common.ts';
+
+/** 魔法學派 */
+export const MagicSchoolSchema = z.enum(['arcane', 'divine', 'none']);
+
+/** 種族定義 */
+export const RaceDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  statModifiers: StatsSchema.partial(),
+});
+
+/** 職業定義 */
+export const ClassDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  hpPerLevel: z.number().int().min(1),
+  spPerLevel: z.number().int().min(0),
+  magicSchool: MagicSchoolSchema,
+  canEquipTypes: z.array(z.string()),
+  baseAttacksPerRound: z.number().int().min(1).default(1),
+});
+
+/** 次要技能定義 */
+export const SkillDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  category: z.enum(['exploration', 'combat', 'utility']),
+  learnCost: z.number().int().min(0),
+});
+
+/** 法術目標類型 */
+export const SpellTargetSchema = z.enum([
+  'self',
+  'single_ally',
+  'all_allies',
+  'single_enemy',
+  'all_enemies',
+  'utility',
+]);
+
+/** 法術定義 */
+export const SpellDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  school: z.enum(['arcane', 'divine']),
+  level: z.number().int().min(1).max(9),
+  spCost: z.number().int().min(0),
+  target: SpellTargetSchema,
+  effectType: z.enum(['damage', 'heal', 'buff', 'utility']),
+  power: z.number().int().min(0).default(0),
+  rangeRequired: z.boolean().default(true),
+});
+
+/** 道具類型 */
+export const ItemTypeSchema = z.enum([
+  'weapon_melee',
+  'weapon_ranged',
+  'armor',
+  'shield',
+  'accessory',
+  'consumable',
+  'quest_key',
+]);
+
+/** 道具定義 */
+export const ItemDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  type: ItemTypeSchema,
+  iconAssetId: z.string().min(1),
+  price: z.number().int().min(0),
+  damage: z.number().int().min(0).optional(),
+  armorClass: z.number().int().min(0).optional(),
+  statBonuses: StatsSchema.partial().optional(),
+  healHp: z.number().int().min(0).optional(),
+  healSp: z.number().int().min(0).optional(),
+  maxDurability: z.number().int().min(1).optional(),
+});
+
+/** 怪物定義 */
+export const MonsterDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  spriteAssetId: z.string().min(1),
+  maxHp: z.number().int().min(1),
+  armorClass: z.number().int().min(0),
+  speed: z.number().int().min(1),
+  meleeDamage: z.number().int().min(0),
+  rangedDamage: z.number().int().min(0).optional(),
+  canRangedAttack: z.boolean().default(false),
+  moveSpeedPerTurn: z.number().int().min(0).default(1),
+  xpReward: z.number().int().min(0),
+  goldReward: z.number().int().min(0),
+  dropItemIds: z.array(z.string()).default([]),
+});
+
+/** 預設角色 / 可招募傭兵範本 */
+export const CharacterTemplateSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  portraitAssetId: z.string().min(1),
+  raceId: z.string().min(1),
+  classId: z.string().min(1),
+  level: z.number().int().min(1),
+  stats: StatsSchema,
+  skillIds: z.array(z.string()).default([]),
+  spellIds: z.array(z.string()).default([]),
+  startingItemIds: z.array(z.string()).default([]),
+  hireCost: z.number().int().min(0).default(0),
+});
+
+/** 商店 / 服務定義 */
+export const ShopDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  type: z.enum(['blacksmith', 'tavern', 'temple', 'guild', 'trainer']),
+  itemIds: z.array(z.string()).default([]),
+  spellIds: z.array(z.string()).default([]),
+  skillIds: z.array(z.string()).default([]),
+});
+
+/** 資料庫總表 */
+export const DatabaseSchema = z.object({
+  races: z.array(RaceDefSchema),
+  classes: z.array(ClassDefSchema),
+  skills: z.array(SkillDefSchema),
+  spells: z.array(SpellDefSchema),
+  items: z.array(ItemDefSchema),
+  monsters: z.array(MonsterDefSchema),
+  hirelings: z.array(CharacterTemplateSchema),
+  shops: z.array(ShopDefSchema),
+});
