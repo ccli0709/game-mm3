@@ -169,7 +169,7 @@ export function CombatOverlay({
         <strong style={{ color: isRangedPhase ? '#38bdf8' : '#f87171' }}>
           {isRangedPhase
             ? `${zhTW.combat.rangedPhase.replace('{distance}', String(combat.distance))}（${canMove ? '可自由移動' : '無法移動'}）`
-            : `${zhTW.combat.meleePhase}（無法移動）`}
+            : `${zhTW.combat.meleePhase}（無法移動，可轉向）`}
           {!facingEnemy && (
             <span style={{ color: '#fbbf24', marginLeft: 8 }}>
               [未面向敵人，請按 Q/E 轉向]

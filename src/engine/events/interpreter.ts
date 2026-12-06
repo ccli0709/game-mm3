@@ -1,6 +1,7 @@
 import type {
   Action,
   Condition,
+  EdgeType,
   EventData,
   Facing,
   SaveState,
@@ -46,6 +47,10 @@ export function checkConditions(
         return save.party.some((m) => m.skillIds.includes(c.skillId));
       case 'quest_stage':
         return true;
+      case 'day_equals':
+        return save.day === c.day;
+      case 'day_modulo':
+        return save.day % c.divisor === c.remainder;
     }
   };
   return mode === 'all' ? conditions.every(evalOne) : conditions.some(evalOne);
@@ -75,13 +80,30 @@ export interface PendingPasswordPrompt {
   };
 }
 
+export interface EdgeUpdate {
+  mapId: string;
+  x: number;
+  y: number;
+  edge: Facing;
+  edgeType: EdgeType;
+}
+
+export interface TileDamageUpdate {
+  mapId: string;
+  x: number;
+  y: number;
+  damage: number;
+}
+
 export interface EventExecutionEffect {
   dialogQueue: Array<{ speaker?: string; text: string }>;
   combatRequest?: { monsterIds: string[]; initialDistance: number };
-  openEdges: Array<{ mapId: string; x: number; y: number; edge: Facing }>;
+  edgeUpdates: EdgeUpdate[];
+  tileDamageUpdates: TileDamageUpdate[];
   pendingTeleport?: PendingTeleport;
   pendingPassword?: PendingPasswordPrompt;
   openShopId?: string;
+  remainingActions: Action[];
   nextSave: SaveState;
 }
 
@@ -101,17 +123,31 @@ export function executeEventActions(
   };
 
   const dialogQueue: Array<{ speaker?: string; text: string }> = [];
-  const openEdges: Array<{ mapId: string; x: number; y: number; edge: Facing }> = [];
+  const edgeUpdates: EdgeUpdate[] = [];
+  const tileDamageUpdates: TileDamageUpdate[] = [];
   let combatRequest: { monsterIds: string[]; initialDistance: number } | undefined;
   let pendingTeleport: PendingTeleport | undefined;
   let pendingPassword: PendingPasswordPrompt | undefined;
   let openShopId: string | undefined;
+  let remainingActions: Action[] = [];
 
-  for (const action of actions) {
+  for (let i = 0; i < actions.length; i++) {
+    const action = actions[i];
     switch (action.type) {
       case 'show_dialog':
         dialogQueue.push({ speaker: action.speaker, text: action.text });
-        break;
+        remainingActions = actions.slice(i + 1);
+        return {
+          dialogQueue,
+          combatRequest,
+          edgeUpdates,
+          tileDamageUpdates,
+          pendingTeleport,
+          pendingPassword,
+          openShopId,
+          remainingActions,
+          nextSave,
+        };
       case 'set_flag':
         nextSave.flags[action.flagKey] = action.value;
         break;
@@ -154,11 +190,31 @@ export function executeEventActions(
         }
         break;
       case 'open_edge':
-        openEdges.push({
+        edgeUpdates.push({
           mapId: action.mapId,
           x: action.x,
           y: action.y,
           edge: action.edge,
+          edgeType: 'door',
+        });
+        break;
+      case 'toggle_edges':
+        for (const t of action.targets) {
+          edgeUpdates.push({
+            mapId: t.mapId,
+            x: t.x,
+            y: t.y,
+            edge: t.edge,
+            edgeType: t.edgeType,
+          });
+        }
+        break;
+      case 'set_tile_damage':
+        tileDamageUpdates.push({
+          mapId: action.mapId,
+          x: action.x,
+          y: action.y,
+          damage: action.damage,
         });
         break;
       case 'start_combat':
@@ -188,10 +244,12 @@ export function executeEventActions(
   return {
     dialogQueue,
     combatRequest,
-    openEdges,
+    edgeUpdates,
+    tileDamageUpdates,
     pendingTeleport,
     pendingPassword,
     openShopId,
+    remainingActions,
     nextSave,
   };
 }

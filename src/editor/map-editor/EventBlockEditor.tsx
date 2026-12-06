@@ -2,6 +2,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import type {
   Action,
   Condition,
+  EdgeType,
   EventData,
   Facing,
   ProjectData,
@@ -289,6 +290,10 @@ export function EventBlockEditor({
                         type: 'has_skill',
                         skillId: project.database.skills[0]?.id ?? 'thievery',
                       };
+                    } else if (t === 'day_equals') {
+                      next = { type: 'day_equals', day: 1 };
+                    } else if (t === 'day_modulo') {
+                      next = { type: 'day_modulo', divisor: 10, remainder: 1 };
                     } else {
                       next = {
                         type: 'flag_equals',
@@ -313,6 +318,8 @@ export function EventBlockEditor({
                   <option value="has_item">持有道具</option>
                   <option value="has_gold">持有金幣</option>
                   <option value="has_skill">擁有技能</option>
+                  <option value="day_equals">第 N 天限定</option>
+                  <option value="day_modulo">週期天數 (餘數)</option>
                 </select>
 
                 {cond.type === 'flag_equals' && (
@@ -383,6 +390,65 @@ export function EventBlockEditor({
                       padding: '2px 4px',
                     }}
                   />
+                )}
+                {cond.type === 'day_equals' && (
+                  <input
+                    type="number"
+                    min={1}
+                    value={cond.day}
+                    onChange={(e) => {
+                      const nextConds = [...evt.conditions];
+                      nextConds[idx] = {
+                        ...cond,
+                        day: Math.max(1, Number(e.target.value) || 1),
+                      };
+                      updateEvent({ ...evt, conditions: nextConds });
+                    }}
+                    style={{
+                      width: 60,
+                      background: '#0d0f14',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                      padding: '2px 4px',
+                    }}
+                  />
+                )}
+                {cond.type === 'day_modulo' && (
+                  <div style={{ display: 'flex', gap: 3, alignItems: 'center', fontSize: 11 }}>
+                    <span>每</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={cond.divisor}
+                      onChange={(e) => {
+                        const nextConds = [...evt.conditions];
+                        nextConds[idx] = {
+                          ...cond,
+                          divisor: Math.max(1, Number(e.target.value) || 1),
+                        };
+                        updateEvent({ ...evt, conditions: nextConds });
+                      }}
+                      style={{ width: 38, background: '#0d0f14', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11, padding: '2px' }}
+                    />
+                    <span>天第</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={cond.remainder}
+                      onChange={(e) => {
+                        const nextConds = [...evt.conditions];
+                        nextConds[idx] = {
+                          ...cond,
+                          remainder: Math.max(0, Number(e.target.value) || 0),
+                        };
+                        updateEvent({ ...evt, conditions: nextConds });
+                      }}
+                      style={{ width: 38, background: '#0d0f14', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11, padding: '2px' }}
+                    />
+                    <span>日</span>
+                  </div>
                 )}
 
                 <button
@@ -528,6 +594,21 @@ export function EventBlockEditor({
                             wrongText: '密碼錯誤。',
                           };
                           break;
+                        case 'toggle_edges':
+                          next = {
+                            type: 'toggle_edges',
+                            targets: [{ mapId, x, y, edge: 'N', edgeType: 'door' }],
+                          };
+                          break;
+                        case 'set_tile_damage':
+                          next = {
+                            type: 'set_tile_damage',
+                            mapId,
+                            x,
+                            y,
+                            damage: 5,
+                          };
+                          break;
                         default:
                           next = {
                             type: 'show_dialog',
@@ -558,6 +639,8 @@ export function EventBlockEditor({
                     <option value="start_combat">觸發戰鬥</option>
                     <option value="open_shop">開啟商店 / 神殿 / 訓練場</option>
                     <option value="prompt_password">輸入密碼 / 謎語</option>
+                    <option value="toggle_edges">拉桿連動（多點切換門牆）</option>
+                    <option value="set_tile_damage">設定地格陷阱傷害</option>
                   </select>
                   <button
                     type="button"
@@ -918,6 +1001,130 @@ export function EventBlockEditor({
                         }}
                       />
                     </div>
+                  </div>
+                )}
+
+                {act.type === 'toggle_edges' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {act.targets.map((t, tIdx) => (
+                      <div key={tIdx} style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
+                        <input
+                          type="number"
+                          min={0}
+                          value={t.x}
+                          onChange={(e) => {
+                            const nextTargets = [...act.targets];
+                            nextTargets[tIdx] = { ...t, x: Math.max(0, Number(e.target.value) || 0) };
+                            const nextActs = [...evt.actions];
+                            nextActs[idx] = { ...act, targets: nextTargets };
+                            updateEvent({ ...evt, actions: nextActs });
+                          }}
+                          style={{ width: 38, background: '#171b24', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11 }}
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={t.y}
+                          onChange={(e) => {
+                            const nextTargets = [...act.targets];
+                            nextTargets[tIdx] = { ...t, y: Math.max(0, Number(e.target.value) || 0) };
+                            const nextActs = [...evt.actions];
+                            nextActs[idx] = { ...act, targets: nextTargets };
+                            updateEvent({ ...evt, actions: nextActs });
+                          }}
+                          style={{ width: 38, background: '#171b24', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11 }}
+                        />
+                        <select
+                          value={t.edge}
+                          onChange={(e) => {
+                            const nextTargets = [...act.targets];
+                            nextTargets[tIdx] = { ...t, edge: e.target.value as Facing };
+                            const nextActs = [...evt.actions];
+                            nextActs[idx] = { ...act, targets: nextTargets };
+                            updateEvent({ ...evt, actions: nextActs });
+                          }}
+                          style={{ background: '#171b24', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11 }}
+                        >
+                          <option value="N">N</option>
+                          <option value="E">E</option>
+                          <option value="S">S</option>
+                          <option value="W">W</option>
+                        </select>
+                        <select
+                          value={t.edgeType}
+                          onChange={(e) => {
+                            const nextTargets = [...act.targets];
+                            nextTargets[tIdx] = { ...t, edgeType: e.target.value as EdgeType };
+                            const nextActs = [...evt.actions];
+                            nextActs[idx] = { ...act, targets: nextTargets };
+                            updateEvent({ ...evt, actions: nextActs });
+                          }}
+                          style={{ flex: 1, background: '#171b24', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11 }}
+                        >
+                          <option value="door">開啟(門)</option>
+                          <option value="none">開啟(無牆)</option>
+                          <option value="wall">關閉(牆)</option>
+                          <option value="locked_door">上鎖門</option>
+                        </select>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ padding: '2px 6px', fontSize: 11 }}
+                      onClick={() => {
+                        const nextActs = [...evt.actions];
+                        nextActs[idx] = {
+                          ...act,
+                          targets: [
+                            ...act.targets,
+                            { mapId, x, y, edge: 'N', edgeType: 'door' },
+                          ],
+                        };
+                        updateEvent({ ...evt, actions: nextActs });
+                      }}
+                    >
+                      + 新增連動座標
+                    </button>
+                  </div>
+                )}
+
+                {act.type === 'set_tile_damage' && (
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center', fontSize: 11 }}>
+                    <span>({act.x},{act.y}) 傷害</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={act.x}
+                      onChange={(e) => {
+                        const nextActs = [...evt.actions];
+                        nextActs[idx] = { ...act, x: Math.max(0, Number(e.target.value) || 0) };
+                        updateEvent({ ...evt, actions: nextActs });
+                      }}
+                      style={{ width: 38, background: '#171b24', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11 }}
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={act.y}
+                      onChange={(e) => {
+                        const nextActs = [...evt.actions];
+                        nextActs[idx] = { ...act, y: Math.max(0, Number(e.target.value) || 0) };
+                        updateEvent({ ...evt, actions: nextActs });
+                      }}
+                      style={{ width: 38, background: '#171b24', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11 }}
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={act.damage}
+                      onChange={(e) => {
+                        const nextActs = [...evt.actions];
+                        nextActs[idx] = { ...act, damage: Math.max(0, Number(e.target.value) || 0) };
+                        updateEvent({ ...evt, actions: nextActs });
+                      }}
+                      style={{ width: 46, background: '#171b24', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11 }}
+                    />
                   </div>
                 )}
               </div>

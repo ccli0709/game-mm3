@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FacingSchema } from './common.ts';
+import { EdgeTypeSchema } from './map.ts';
 
 /** 事件觸發類型 */
 export const TriggerTypeSchema = z.enum([
@@ -32,6 +33,15 @@ export const ConditionSchema = z.discriminatedUnion('type', [
     type: z.literal('quest_stage'),
     questId: z.string().min(1),
     stageIndex: z.number().int().min(0),
+  }),
+  z.object({
+    type: z.literal('day_equals'),
+    day: z.number().int().min(1),
+  }),
+  z.object({
+    type: z.literal('day_modulo'),
+    divisor: z.number().int().min(1),
+    remainder: z.number().int().min(0),
   }),
 ]);
 
@@ -106,6 +116,27 @@ export const ActionSchema = z.discriminatedUnion('type', [
         facing: FacingSchema.optional(),
       })
       .optional(),
+  }),
+  z.object({
+    type: z.literal('toggle_edges'),
+    targets: z
+      .array(
+        z.object({
+          mapId: z.string().min(1),
+          x: z.number().int().min(0),
+          y: z.number().int().min(0),
+          edge: FacingSchema,
+          edgeType: EdgeTypeSchema,
+        }),
+      )
+      .min(1),
+  }),
+  z.object({
+    type: z.literal('set_tile_damage'),
+    mapId: z.string().min(1),
+    x: z.number().int().min(0),
+    y: z.number().int().min(0),
+    damage: z.number().int().min(0),
   }),
 ]);
 

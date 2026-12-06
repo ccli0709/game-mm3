@@ -148,3 +148,52 @@ export function isFacingTarget(
       return dx < 0;
   }
 }
+
+export interface BashResult {
+  success: boolean;
+  openedEdge?: { x: number; y: number; edge: Facing };
+  damageToParty: number;
+  message: string;
+}
+
+/** 撞擊破門檢定（依隊伍存活成員最高力量判定是否能撞開上鎖鐵門） */
+export function tryBashDoor(
+  map: MapData,
+  pos: { x: number; y: number; facing: Facing },
+  party: PartyMember[],
+): BashResult {
+  const tile = map.tiles[pos.y]?.[pos.x];
+  if (!tile) {
+    return { success: false, damageToParty: 0, message: '座標無效。' };
+  }
+  const edge = tile.edges[pos.facing];
+  if (edge === 'none' || edge === 'door') {
+    return { success: false, damageToParty: 0, message: '前方沒有上鎖的門可以撞擊。' };
+  }
+  if (edge === 'wall' || edge === 'secret_door') {
+    return {
+      success: false,
+      damageToParty: 2,
+      message: '你猛力撞向堅硬的牆壁，震傷了隊伍！',
+    };
+  }
+
+  const maxMight = party
+    .filter((m) => m.hp.current > 0)
+    .reduce((max, m) => Math.max(max, m.stats.might), 0);
+
+  if (maxMight >= 14) {
+    return {
+      success: true,
+      openedEdge: { x: pos.x, y: pos.y, edge: pos.facing },
+      damageToParty: 0,
+      message: `隊伍以過人的力量（力量 ${maxMight}）猛力撞開了上鎖鐵門！`,
+    };
+  }
+
+  return {
+    success: false,
+    damageToParty: 4,
+    message: `力量不足（最高 ${maxMight}，需 14 以上），撞門失敗並受了傷！`,
+  };
+}

@@ -2332,7 +2332,8 @@
               "E": "none",
               "S": "none",
               "W": "none"
-            }
+            },
+            "damageOnStep": 5
           },
           {
             "floorType": "grass",
@@ -9253,6 +9254,38 @@
         }
       ],
       "spriteAssetId": "npc_villager_male"
+    },
+    {
+      "id": "evt_1796573492880",
+      "name": "事件 (11, 10)",
+      "mapId": "town_fountain",
+      "x": 11,
+      "y": 10,
+      "trigger": "on_step",
+      "repeatable": false,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "show_dialog",
+          "speaker": "系統",
+          "text": "有埋伏!"
+        },
+        {
+          "type": "set_tile_damage",
+          "mapId": "town_fountain",
+          "x": 11,
+          "y": 10,
+          "damage": 5
+        },
+        {
+          "type": "start_combat",
+          "monsterIds": [
+            "goblin_scout"
+          ],
+          "initialDistance": 1
+        }
+      ]
     }
   ],
   "quests": [

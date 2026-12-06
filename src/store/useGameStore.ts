@@ -5,6 +5,7 @@ import {
   calculateMaxSp,
   getRequiredXpForNextLevel,
   getTrainingCostForNextLevel,
+  type Action,
   type Facing,
   type PartyMember,
   type ProjectData,
@@ -27,12 +28,15 @@ import {
   performEnemyTurn,
   performPartyAttack,
   performPartySpell,
+  tryBashDoor,
   tryMoveInDirection,
   turnLeft,
   turnRight,
   type CombatState,
+  type EdgeUpdate,
   type PendingPasswordPrompt,
   type PendingTeleport,
+  type TileDamageUpdate,
 } from '../engine/index.ts';
 
 export type AppMode = 'play' | 'editor';
@@ -48,6 +52,7 @@ interface GameStoreState {
   save: SaveState;
   combat: CombatState | null;
   dialogQueue: DialogEntry[];
+  pendingEventActions: Array<{ eventId: string; actions: Action[] }>;
   pendingTeleport: PendingTeleport | null;
   pendingPassword: PendingPasswordPrompt | null;
   activeShopId: string | null;
@@ -78,6 +83,7 @@ interface GameStoreState {
   turn: (dir: 'left' | 'right') => void;
   move: (dir: 'forward' | 'backward' | 'strafeLeft' | 'strafeRight') => void;
   interact: () => void;
+  bashFrontDoor: () => void;
   restParty: () => void;
   dismissDialog: () => void;
   resolvePendingTeleport: (confirmed: boolean) => void;
@@ -205,6 +211,117 @@ function resolveSingleEnemyAction(
   };
 }
 
+/** 將事件產生的多點邊界切換與地格傷害更新套用至地圖陣列 */
+function applyMapEffects(
+  maps: ProjectData['maps'],
+  edgeUpdates: EdgeUpdate[],
+  tileDamageUpdates: TileDamageUpdate[],
+): ProjectData['maps'] {
+  if (edgeUpdates.length === 0 && tileDamageUpdates.length === 0) return maps;
+  return maps.map((m) => {
+    const mapEdges = edgeUpdates.filter((e) => e.mapId === m.id);
+    const mapDmgs = tileDamageUpdates.filter((d) => d.mapId === m.id);
+    if (mapEdges.length === 0 && mapDmgs.length === 0) return m;
+    const tiles = m.tiles.map((row, ry) =>
+      row.map((tile, rx) => {
+        let nextTile = tile;
+        for (const e of mapEdges) {
+          if (e.x === rx && e.y === ry) {
+            nextTile = {
+              ...nextTile,
+              edges: { ...nextTile.edges, [e.edge]: e.edgeType },
+            };
+          }
+        }
+        for (const d of mapDmgs) {
+          if (d.x === rx && d.y === ry) {
+            nextTile = { ...nextTile, damageOnStep: d.damage };
+          }
+        }
+        return nextTile;
+      }),
+    );
+    return { ...m, tiles };
+  });
+}
+
+/** 依序執行事件動作佇列，遇到 show_dialog 時立即暫停並保留後續動作 */
+function runEventQueue(
+  queue: Array<{ eventId: string; actions: Action[] }>,
+  initialSave: SaveState,
+  initialProject: ProjectData,
+): {
+  save: SaveState;
+  project: ProjectData;
+  dialogQueue: DialogEntry[];
+  pendingEventActions: Array<{ eventId: string; actions: Action[] }>;
+  pendingTeleport: PendingTeleport | null;
+  pendingPassword: PendingPasswordPrompt | null;
+  openShopId: string | null;
+  combat: CombatState | null;
+} {
+  let nextSave = initialSave;
+  let nextMaps = [...initialProject.maps];
+  let pendingTeleport: PendingTeleport | null = null;
+  let pendingPassword: PendingPasswordPrompt | null = null;
+  let openShopId: string | null = null;
+  let combat: CombatState | null = null;
+
+  for (let i = 0; i < queue.length; i++) {
+    const item = queue[i];
+    const effect = executeEventActions(item.eventId, item.actions, nextSave);
+    nextSave = effect.nextSave;
+    nextMaps = applyMapEffects(
+      nextMaps,
+      effect.edgeUpdates,
+      effect.tileDamageUpdates,
+    );
+    if (effect.pendingTeleport) pendingTeleport = effect.pendingTeleport;
+    if (effect.pendingPassword) pendingPassword = effect.pendingPassword;
+    if (effect.openShopId) openShopId = effect.openShopId;
+    if (effect.combatRequest) {
+      combat = createCombatState(
+        effect.combatRequest.monsterIds,
+        initialProject.database,
+        nextSave.party,
+        effect.combatRequest.initialDistance,
+      );
+    }
+
+    if (effect.dialogQueue.length > 0) {
+      const remaining: Array<{ eventId: string; actions: Action[] }> = [];
+      if (effect.remainingActions.length > 0) {
+        remaining.push({
+          eventId: item.eventId,
+          actions: effect.remainingActions,
+        });
+      }
+      remaining.push(...queue.slice(i + 1));
+      return {
+        save: nextSave,
+        project: { ...initialProject, maps: nextMaps },
+        dialogQueue: effect.dialogQueue,
+        pendingEventActions: remaining,
+        pendingTeleport,
+        pendingPassword,
+        openShopId,
+        combat,
+      };
+    }
+  }
+
+  return {
+    save: nextSave,
+    project: { ...initialProject, maps: nextMaps },
+    dialogQueue: [],
+    pendingEventActions: [],
+    pendingTeleport,
+    pendingPassword,
+    openShopId,
+    combat,
+  };
+}
+
 /** 連續結算所有敵人回合直到輪到我方或戰鬥結束 */
 function processEnemyTurns(
   combat: CombatState,
@@ -304,6 +421,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   save: initialSave,
   combat: null,
   dialogQueue: [],
+  pendingEventActions: [],
   pendingTeleport: null,
   pendingPassword: null,
   activeShopId: null,
@@ -385,9 +503,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   setMode: (mode) => set({ mode }),
 
   turn: (dir) => {
-    const { combat, dialogQueue, pendingTeleport, pendingPassword, activeShopId, save } = get();
+    const { dialogQueue, pendingTeleport, pendingPassword, activeShopId, save } = get();
     if (
-      (combat && combat.distance <= 1) ||
       dialogQueue.length > 0 ||
       pendingTeleport ||
       pendingPassword ||
@@ -534,39 +651,42 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       result.position.y,
     );
 
-    let nextDialogs: DialogEntry[] = [];
-    let nextProject = project;
-    let nextCombat: CombatState | null = null;
-    let nextPendingTeleport: PendingTeleport | null = null;
-    let nextPendingPassword: PendingPasswordPrompt | null = null;
-    let nextShopId: string | null = null;
-
-    for (const evt of matched) {
-      const effect = executeEventActions(evt.id, evt.actions, nextSave);
-      nextSave = effect.nextSave;
-      nextDialogs = [...nextDialogs, ...effect.dialogQueue];
-      if (effect.pendingTeleport) nextPendingTeleport = effect.pendingTeleport;
-      if (effect.pendingPassword) nextPendingPassword = effect.pendingPassword;
-      if (effect.openShopId) nextShopId = effect.openShopId;
-      if (effect.combatRequest) {
-        nextCombat = createCombatState(
-          effect.combatRequest.monsterIds,
-          nextProject.database,
-          nextSave.party,
-          effect.combatRequest.initialDistance,
-        );
-      }
+    // 檢查踩入陷阱地格傷害
+    let trapMsg: string | null = null;
+    const steppedTile = map.tiles[result.position.y]?.[result.position.x];
+    if (steppedTile?.damageOnStep && steppedTile.damageOnStep > 0) {
+      const dmg = steppedTile.damageOnStep;
+      nextSave = {
+        ...nextSave,
+        party: nextSave.party.map((m) => {
+          if (m.hp.current <= 0) return m;
+          const hp = Math.max(0, m.hp.current - dmg);
+          return {
+            ...m,
+            hp: { ...m.hp, current: hp },
+            status: hp === 0 ? ('unconscious' as const) : m.status,
+          };
+        }),
+      };
+      trapMsg = `踩中陷阱！全隊受到 ${dmg} 點傷害！`;
     }
 
+    const res = runEventQueue(
+      matched.map((e) => ({ eventId: e.id, actions: e.actions })),
+      nextSave,
+      project,
+    );
+
     set({
-      project: nextProject,
-      save: nextSave,
-      dialogQueue: nextDialogs,
-      pendingTeleport: nextPendingTeleport,
-      pendingPassword: nextPendingPassword,
-      activeShopId: nextShopId,
-      combat: nextCombat,
-      systemMessage: null,
+      project: res.project,
+      save: res.save,
+      dialogQueue: res.dialogQueue,
+      pendingEventActions: res.pendingEventActions,
+      pendingTeleport: res.pendingTeleport,
+      pendingPassword: res.pendingPassword,
+      activeShopId: res.openShopId,
+      combat: res.combat,
+      systemMessage: trapMsg,
     });
   },
 
@@ -600,40 +720,14 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return;
     }
 
-    let nextSave = save;
-    let nextDialogs: DialogEntry[] = [];
-    let nextMaps = [...project.maps];
-    let nextPendingTeleport: PendingTeleport | null = null;
-    let nextPendingPassword: PendingPasswordPrompt | null = null;
-    let nextShopId: string | null = null;
+    const res = runEventQueue(
+      matched.map((e) => ({ eventId: e.id, actions: e.actions })),
+      save,
+      project,
+    );
 
-    for (const evt of matched) {
-      const effect = executeEventActions(evt.id, evt.actions, nextSave);
-      nextSave = effect.nextSave;
-      nextDialogs = [...nextDialogs, ...effect.dialogQueue];
-      if (effect.pendingTeleport) nextPendingTeleport = effect.pendingTeleport;
-      if (effect.pendingPassword) nextPendingPassword = effect.pendingPassword;
-      if (effect.openShopId) nextShopId = effect.openShopId;
-
-      for (const edgeChange of effect.openEdges) {
-        nextMaps = nextMaps.map((m) => {
-          if (m.id !== edgeChange.mapId) return m;
-          const tiles = m.tiles.map((row, ry) =>
-            row.map((tile, rx) => {
-              if (rx !== edgeChange.x || ry !== edgeChange.y) return tile;
-              return {
-                ...tile,
-                edges: { ...tile.edges, [edgeChange.edge]: 'door' as const },
-              };
-            }),
-          );
-          return { ...m, tiles };
-        });
-      }
-    }
-
-    // 若傳送至新地圖，更新探索格
-    const newMap = nextMaps.find((m) => m.id === nextSave.mapId);
+    let nextSave = res.save;
+    const newMap = res.project.maps.find((m) => m.id === nextSave.mapId);
     if (newMap) {
       const explored = computeExploredTiles(
         newMap,
@@ -648,13 +742,75 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
 
     set({
-      project: { ...project, maps: nextMaps },
+      project: res.project,
       save: nextSave,
-      dialogQueue: nextDialogs,
-      pendingTeleport: nextPendingTeleport,
-      pendingPassword: nextPendingPassword,
-      activeShopId: nextShopId,
+      dialogQueue: res.dialogQueue,
+      pendingEventActions: res.pendingEventActions,
+      pendingTeleport: res.pendingTeleport,
+      pendingPassword: res.pendingPassword,
+      activeShopId: res.openShopId,
+      combat: res.combat,
       systemMessage: null,
+    });
+  },
+
+  bashFrontDoor: () => {
+    const {
+      combat,
+      dialogQueue,
+      pendingTeleport,
+      pendingPassword,
+      activeShopId,
+      project,
+      save,
+    } = get();
+    if (
+      combat ||
+      dialogQueue.length > 0 ||
+      pendingTeleport ||
+      pendingPassword ||
+      activeShopId
+    ) {
+      return;
+    }
+
+    const map = project.maps.find((m) => m.id === save.mapId);
+    if (!map) return;
+
+    const bash = tryBashDoor(map, save.position, save.party);
+    if (bash.success && bash.openedEdge) {
+      const nextMaps = applyMapEffects(
+        project.maps,
+        [{ mapId: map.id, ...bash.openedEdge, edgeType: 'door' }],
+        [],
+      );
+      set({
+        project: { ...project, maps: nextMaps },
+        systemMessage: bash.message,
+      });
+      return;
+    }
+
+    const nextParty =
+      bash.damageToParty > 0
+        ? save.party.map((m) => {
+            if (m.hp.current <= 0) return m;
+            const hp = Math.max(0, m.hp.current - bash.damageToParty);
+            return {
+              ...m,
+              hp: { ...m.hp, current: hp },
+              status: hp === 0 ? ('unconscious' as const) : m.status,
+            };
+          })
+        : save.party;
+
+    set({
+      save: { ...save, party: nextParty },
+      bumpEvent:
+        bash.damageToParty > 0
+          ? { id: Date.now(), dir: save.position.facing }
+          : null,
+      systemMessage: bash.message,
     });
   },
 
@@ -685,9 +841,42 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   dismissDialog: () => {
-    const { dialogQueue } = get();
+    const { dialogQueue, pendingEventActions, project, save } = get();
     if (dialogQueue.length === 0) return;
-    set({ dialogQueue: dialogQueue.slice(1) });
+
+    const restDialogs = dialogQueue.slice(1);
+    if (restDialogs.length > 0 || pendingEventActions.length === 0) {
+      set({ dialogQueue: restDialogs });
+      return;
+    }
+
+    // 對話確認完畢，繼續執行暫停中的後續事件動作
+    const res = runEventQueue(pendingEventActions, save, project);
+    let nextSave = res.save;
+    const newMap = res.project.maps.find((m) => m.id === nextSave.mapId);
+    if (newMap) {
+      const explored = computeExploredTiles(
+        newMap,
+        nextSave.position,
+        nextSave.position.facing,
+        nextSave.exploredTiles[nextSave.mapId] ?? [],
+      );
+      nextSave = {
+        ...nextSave,
+        exploredTiles: { ...nextSave.exploredTiles, [nextSave.mapId]: explored },
+      };
+    }
+
+    set({
+      project: res.project,
+      save: nextSave,
+      dialogQueue: res.dialogQueue,
+      pendingEventActions: res.pendingEventActions,
+      pendingTeleport: res.pendingTeleport,
+      pendingPassword: res.pendingPassword,
+      activeShopId: res.openShopId,
+      combat: res.combat,
+    });
   },
 
   resolvePendingTeleport: (confirmed) => {

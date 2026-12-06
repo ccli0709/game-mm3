@@ -6,6 +6,7 @@ import {
   ArrowUp,
   BookOpen,
   Compass,
+  Hammer,
   Hand,
   RotateCcw,
   RotateCw,
@@ -41,6 +42,7 @@ export function PlayView() {
     move,
     turn,
     interact,
+    bashFrontDoor,
     restParty,
     dismissDialog,
     resolvePendingTeleport,
@@ -135,6 +137,10 @@ export function PlayView() {
           e.preventDefault();
           interact();
           break;
+        case 'b':
+          e.preventDefault();
+          bashFrontDoor();
+          break;
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -143,6 +149,7 @@ export function PlayView() {
     move,
     turn,
     interact,
+    bashFrontDoor,
     showQuests,
     showHirelings,
     selectedMemberId,
@@ -295,9 +302,19 @@ export function PlayView() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <button type="button" className="btn btn-primary" onClick={interact}>
-            <Hand size={14} /> {zhTW.hud.interact}（空白鍵）
-          </button>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            <button type="button" className="btn btn-primary" onClick={interact}>
+              <Hand size={14} /> 互動 (空白)
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={bashFrontDoor}
+              title="依隊伍力量嘗試撞開前方上鎖鐵門 (B)"
+            >
+              <Hammer size={14} /> 撞門 (B)
+            </button>
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <button type="button" className="btn" onClick={restParty}>
               <Tent size={14} /> {zhTW.hud.rest}
