@@ -1,12 +1,27 @@
 import { create } from 'zustand';
-import type { Facing, ProjectData, SaveState } from '../core/index.ts';
+import { assetResolver } from '../assets/index.ts';
+import {
+  calculateMaxHp,
+  calculateMaxSp,
+  type Facing,
+  type PartyMember,
+  type ProjectData,
+  type SaveState,
+} from '../core/index.ts';
 import { createStarterProject, createStarterSaveState } from '../data/index.ts';
 import {
+  loadProjectFromIndexedDb,
+  saveProjectToIndexedDb,
+} from '../storage/index.ts';
+import {
   advanceTurn,
+  buildTurnQueue,
+  calculateRetreatChance,
   computeExploredTiles,
   createCombatState,
   executeEventActions,
   findMatchingEvents,
+  isFacingTarget,
   performEnemyTurn,
   performPartyAttack,
   performPartySpell,
@@ -14,6 +29,7 @@ import {
   turnLeft,
   turnRight,
   type CombatState,
+  type PendingTeleport,
 } from '../engine/index.ts';
 
 export type AppMode = 'play' | 'editor';
@@ -29,8 +45,29 @@ interface GameStoreState {
   save: SaveState;
   combat: CombatState | null;
   dialogQueue: DialogEntry[];
+  pendingTeleport: PendingTeleport | null;
   defeatedSpawnIds: string[];
   systemMessage: string | null;
+  bumpEvent: { id: number; dir: Facing } | null;
+  lastSavedAt: number | null;
+  wizardEyeActive: boolean;
+
+  initStorage: () => Promise<void>;
+  updateProject: (updater: (prev: ProjectData) => ProjectData) => void;
+  loadProject: (project: ProjectData) => void;
+  restoreDefaultProject: () => void;
+  playtestFromTile: (mapId: string, x: number, y: number) => void;
+
+  toggleEquipItem: (memberId: string, slotIndex: number) => void;
+  useInventoryItem: (memberId: string, slotIndex: number) => void;
+  dropInventoryItem: (memberId: string, slotIndex: number) => void;
+  castOutOfCombatSpell: (
+    memberId: string,
+    spellId: string,
+    beaconAction?: 'set' | 'recall',
+  ) => void;
+  recruitHireling: (templateId: string) => void;
+  dismissHireling: (memberId: string) => void;
 
   setMode: (mode: AppMode) => void;
   turn: (dir: 'left' | 'right') => void;
@@ -38,10 +75,11 @@ interface GameStoreState {
   interact: () => void;
   restParty: () => void;
   dismissDialog: () => void;
+  resolvePendingTeleport: (confirmed: boolean) => void;
   clearSystemMessage: () => void;
 
-  combatAttack: (targetEnemyId: string, mode: 'melee' | 'ranged') => void;
-  combatCastSpell: (spellId: string, targetId?: string) => void;
+  combatAttack: (mode: 'melee' | 'ranged') => void;
+  combatCastSpell: (spellId: string) => void;
   combatDefend: () => void;
   combatRetreat: () => void;
   closeCombatResult: () => void;
@@ -64,10 +102,103 @@ function resolveMoveFacing(facing: Facing, dir: 'forward' | 'backward' | 'strafe
   }
 }
 
+/** 計算敵人生成點朝向玩家移動一格後的新座標 */
+function stepSpawnTowardPlayer(
+  from: { x: number; y: number },
+  playerPos: { x: number; y: number },
+): { x: number; y: number } {
+  const dx = playerPos.x - from.x;
+  const dy = playerPos.y - from.y;
+  if (dx === 0 && dy === 0) return from;
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return { x: from.x + Math.sign(dx), y: from.y };
+  }
+  return { x: from.x, y: from.y + Math.sign(dy) };
+}
+
+/** 執行單一敵人行動（包含遠距無遠攻怪朝我方推進 1 格的地圖座標同步） */
+function resolveSingleEnemyAction(
+  enemyId: string,
+  combat: CombatState,
+  party: PartyMember[],
+  save: SaveState,
+  project: ProjectData,
+  spawnMovedThisBatch: boolean,
+): {
+  combat: CombatState;
+  party: PartyMember[];
+  project: ProjectData;
+  spawnMoved: boolean;
+} {
+  const res = performEnemyTurn(combat, enemyId, party);
+  let currentCombat = res.combat;
+  const currentParty = res.party;
+  let currentProject = project;
+  let moved = spawnMovedThisBatch;
+
+  if (res.shouldAdvanceOneTile && !moved && currentCombat.spawnId) {
+    moved = true;
+    const map = currentProject.maps.find((m) => m.id === save.mapId);
+    const spawn = map?.spawns.find((s) => s.id === currentCombat.spawnId);
+    if (map && spawn) {
+      const nextPos = stepSpawnTowardPlayer(spawn.position, save.position);
+      const newDist =
+        Math.abs(nextPos.x - save.position.x) +
+        Math.abs(nextPos.y - save.position.y);
+      currentProject = {
+        ...currentProject,
+        maps: currentProject.maps.map((m) =>
+          m.id !== map.id
+            ? m
+            : {
+                ...m,
+                spawns: m.spawns.map((s) =>
+                  s.id === spawn.id ? { ...s, position: nextPos } : s,
+                ),
+              },
+        ),
+      };
+      const enemyName =
+        currentCombat.enemies.find((e) => e.instanceId === enemyId)?.name ??
+        '敵人';
+      const moveLog =
+        newDist <= 1
+          ? `${enemyName} 朝我方移動一格，進入近戰階段（無法移動）！`
+          : `${enemyName} 朝我方移動一格（目前距離 ${newDist} 格）。`;
+      currentCombat = {
+        ...currentCombat,
+        distance: newDist,
+        logs: [...currentCombat.logs, moveLog],
+      };
+    }
+  } else if (res.shouldAdvanceOneTile) {
+    const enemyName =
+      currentCombat.enemies.find((e) => e.instanceId === enemyId)?.name ??
+      '敵人';
+    currentCombat = {
+      ...currentCombat,
+      logs: [...currentCombat.logs, `${enemyName} 跟隨隊形逼近中。`],
+    };
+  }
+
+  return {
+    combat: currentCombat,
+    party: currentParty,
+    project: currentProject,
+    spawnMoved: moved,
+  };
+}
+
 /** 連續結算所有敵人回合直到輪到我方或戰鬥結束 */
-function processEnemyTurns(combat: CombatState, save: SaveState): { combat: CombatState; save: SaveState } {
+function processEnemyTurns(
+  combat: CombatState,
+  save: SaveState,
+  project: ProjectData,
+): { combat: CombatState; save: SaveState; project: ProjectData } {
   let currentCombat = combat;
   let currentParty = save.party;
+  let currentProject = project;
+  let spawnMovedThisBatch = false;
 
   let guard = 0;
   while (
@@ -77,9 +208,19 @@ function processEnemyTurns(combat: CombatState, save: SaveState): { combat: Comb
   ) {
     guard++;
     const actor = currentCombat.turnQueue[currentCombat.currentTurnIndex];
-    const res = performEnemyTurn(currentCombat, actor.id, currentParty);
-    currentCombat = res.combat;
-    currentParty = res.party;
+    const step = resolveSingleEnemyAction(
+      actor.id,
+      currentCombat,
+      currentParty,
+      save,
+      currentProject,
+      spawnMovedThisBatch,
+    );
+    currentCombat = step.combat;
+    currentParty = step.party;
+    currentProject = step.project;
+    spawnMovedThisBatch = step.spawnMoved;
+
     if (currentCombat.result === 'ongoing') {
       currentCombat = advanceTurn(currentCombat, currentParty);
     }
@@ -88,6 +229,56 @@ function processEnemyTurns(combat: CombatState, save: SaveState): { combat: Comb
   return {
     combat: currentCombat,
     save: { ...save, party: currentParty },
+    project: currentProject,
+  };
+}
+
+/** 我方移動結束回合後，讓所有存活敵人各自執行一回合行動，並開啟我方新回合 */
+function runAllEnemyTurnsOnce(
+  combat: CombatState,
+  save: SaveState,
+  project: ProjectData,
+): { combat: CombatState; save: SaveState; project: ProjectData } {
+  let currentCombat = combat;
+  let currentParty = save.party;
+  let currentProject = project;
+  let spawnMovedThisBatch = false;
+
+  for (const enemy of combat.enemies) {
+    if (currentCombat.result !== 'ongoing') break;
+    if (enemy.hp <= 0) continue;
+    const step = resolveSingleEnemyAction(
+      enemy.instanceId,
+      currentCombat,
+      currentParty,
+      save,
+      currentProject,
+      spawnMovedThisBatch,
+    );
+    currentCombat = step.combat;
+    currentParty = step.party;
+    currentProject = step.project;
+    spawnMovedThisBatch = step.spawnMoved;
+  }
+
+  if (currentCombat.result === 'ongoing') {
+    const rawQueue = buildTurnQueue(currentParty, currentCombat.enemies);
+    const partyFirstQueue = [
+      ...rawQueue.filter((a) => a.kind === 'party'),
+      ...rawQueue.filter((a) => a.kind === 'enemy'),
+    ];
+    currentCombat = {
+      ...currentCombat,
+      turnQueue: partyFirstQueue,
+      currentTurnIndex: 0,
+      defendingPartyIds: [],
+    };
+  }
+
+  return {
+    combat: currentCombat,
+    save: { ...save, party: currentParty },
+    project: currentProject,
   };
 }
 
@@ -97,14 +288,87 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   save: initialSave,
   combat: null,
   dialogQueue: [],
+  pendingTeleport: null,
   defeatedSpawnIds: [],
   systemMessage: '歡迎來到湧泉鎮！使用 W/Q/S/E 移動轉向、A/D 平移，空白鍵互動。',
+  bumpEvent: null,
+  lastSavedAt: null,
+  wizardEyeActive: false,
+
+  initStorage: async () => {
+    try {
+      const saved = await loadProjectFromIndexedDb();
+      if (saved) {
+        assetResolver.setCustomAssets(saved.assets.customTextures);
+        set({
+          project: saved,
+          save: createStarterSaveState(saved),
+          lastSavedAt: Date.now(),
+        });
+      }
+    } catch {
+      // 若 IndexedDB 不可用則沿用預設專案
+    }
+  },
+
+  updateProject: (updater) => {
+    const nextProject = updater(get().project);
+    assetResolver.setCustomAssets(nextProject.assets.customTextures);
+    set({ project: nextProject, lastSavedAt: Date.now() });
+    void saveProjectToIndexedDb(nextProject);
+  },
+
+  loadProject: (nextProject) => {
+    assetResolver.setCustomAssets(nextProject.assets.customTextures);
+    set({
+      project: nextProject,
+      save: createStarterSaveState(nextProject),
+      combat: null,
+      dialogQueue: [],
+      defeatedSpawnIds: [],
+      wizardEyeActive: false,
+      lastSavedAt: Date.now(),
+      systemMessage: `已載入專案「${nextProject.meta.title}」。`,
+    });
+    void saveProjectToIndexedDb(nextProject);
+  },
+
+  restoreDefaultProject: () => {
+    const freshProject = createStarterProject();
+    get().loadProject(freshProject);
+  },
+
+  playtestFromTile: (mapId, x, y) => {
+    const { project } = get();
+    const targetMap = project.maps.find((m) => m.id === mapId);
+    if (!targetMap) return;
+    const baseSave = createStarterSaveState(project);
+    const explored = computeExploredTiles(
+      targetMap,
+      { x, y },
+      'N',
+      baseSave.exploredTiles[mapId] ?? [],
+    );
+    set({
+      mode: 'play',
+      save: {
+        ...baseSave,
+        mapId,
+        position: { x, y, facing: 'N' },
+        exploredTiles: { ...baseSave.exploredTiles, [mapId]: explored },
+      },
+      combat: null,
+      dialogQueue: [],
+      defeatedSpawnIds: [],
+      systemMessage: `已從「${targetMap.name}」(${x}, ${y}) 開始試玩。`,
+    });
+  },
 
   setMode: (mode) => set({ mode }),
 
   turn: (dir) => {
-    const { combat, dialogQueue, save } = get();
-    if (combat || dialogQueue.length > 0) return;
+    const { combat, dialogQueue, pendingTeleport, save } = get();
+    if ((combat && combat.distance <= 1) || dialogQueue.length > 0 || pendingTeleport) return;
     const nextFacing = dir === 'left' ? turnLeft(save.position.facing) : turnRight(save.position.facing);
     const map = get().project.maps.find((m) => m.id === save.mapId);
     const explored = map
@@ -122,8 +386,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   move: (dir) => {
-    const { combat, dialogQueue, project, save, defeatedSpawnIds } = get();
-    if (combat || dialogQueue.length > 0) return;
+    const { combat, dialogQueue, pendingTeleport, project, save, defeatedSpawnIds } = get();
+    if ((combat && combat.distance <= 1) || dialogQueue.length > 0 || pendingTeleport) return;
 
     const map = project.maps.find((m) => m.id === save.mapId);
     if (!map) return;
@@ -131,7 +395,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const moveFacing = resolveMoveFacing(save.position.facing, dir);
     const result = tryMoveInDirection(map, save.position, moveFacing, save.party);
     if (!result.moved) {
-      set({ systemMessage: result.blockedReason ?? '無法前進。' });
+      set({
+        systemMessage: result.blockedReason ?? '無法前進。',
+        bumpEvent: { id: Date.now(), dir: moveFacing },
+      });
       return;
     }
 
@@ -148,21 +415,56 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       exploredTiles: { ...save.exploredTiles, [save.mapId]: explored },
     };
 
-    // 檢查是否踩到怪物生成點（距離 1 格進入遠距階段或同格觸發）
+    // 若已在遠距戰鬥中，移動會即時更新距離或脫離戰鬥
+    if (combat && combat.distance > 0) {
+      const activeSpawn = map.spawns.find((s) => s.id === combat.spawnId);
+      const newDist = activeSpawn
+        ? Math.abs(activeSpawn.position.x - result.position.x) +
+          Math.abs(activeSpawn.position.y - result.position.y)
+        : combat.distance;
+
+      if (newDist > 3) {
+        set({
+          save: nextSave,
+          combat: null,
+          systemMessage: '隊伍已脫離敵人射程範圍。',
+        });
+        return;
+      }
+
+      const distMsg =
+        newDist <= 1
+          ? `隊伍移動至距離 ${newDist} 格，戰鬥進入近戰階段（無法移動）！`
+          : `隊伍移動（目前距離 ${newDist} 格），結束我方回合。`;
+
+      const movedCombat: CombatState = {
+        ...combat,
+        distance: newDist,
+        logs: [...combat.logs, distMsg],
+      };
+      const resolved = runAllEnemyTurnsOnce(movedCombat, nextSave, project);
+      set({
+        project: resolved.project,
+        save: resolved.save,
+        combat: resolved.combat,
+        systemMessage: null,
+      });
+      return;
+    }
+
+    // 檢查是否進入怪物警戒範圍（距離 <= 3 格即進入遠距戰鬥階段）
     const spawn = map.spawns.find(
       (s) =>
         !defeatedSpawnIds.includes(s.id) &&
         Math.abs(s.position.x - result.position.x) +
           Math.abs(s.position.y - result.position.y) <=
-          1,
+          3,
     );
 
     if (spawn) {
       const dist =
-        spawn.position.x === result.position.x &&
-        spawn.position.y === result.position.y
-          ? 0
-          : 1;
+        Math.abs(spawn.position.x - result.position.x) +
+        Math.abs(spawn.position.y - result.position.y);
       const newCombat = createCombatState(
         spawn.monsterIds,
         project.database,
@@ -170,8 +472,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         dist,
         spawn.id,
       );
-      const resolved = processEnemyTurns(newCombat, nextSave);
+      const resolved = processEnemyTurns(newCombat, nextSave, project);
       set({
+        project: resolved.project,
         save: resolved.save,
         combat: resolved.combat,
         systemMessage: null,
@@ -191,11 +494,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     let nextDialogs: DialogEntry[] = [];
     let nextProject = project;
     let nextCombat: CombatState | null = null;
+    let nextPendingTeleport: PendingTeleport | null = null;
 
     for (const evt of matched) {
       const effect = executeEventActions(evt.id, evt.actions, nextSave);
       nextSave = effect.nextSave;
       nextDialogs = [...nextDialogs, ...effect.dialogQueue];
+      if (effect.pendingTeleport) nextPendingTeleport = effect.pendingTeleport;
       if (effect.combatRequest) {
         nextCombat = createCombatState(
           effect.combatRequest.monsterIds,
@@ -210,14 +515,15 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       project: nextProject,
       save: nextSave,
       dialogQueue: nextDialogs,
+      pendingTeleport: nextPendingTeleport,
       combat: nextCombat,
       systemMessage: null,
     });
   },
 
   interact: () => {
-    const { combat, dialogQueue, project, save } = get();
-    if (combat) return;
+    const { combat, dialogQueue, pendingTeleport, project, save } = get();
+    if (combat || pendingTeleport) return;
     if (dialogQueue.length > 0) {
       get().dismissDialog();
       return;
@@ -240,11 +546,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     let nextSave = save;
     let nextDialogs: DialogEntry[] = [];
     let nextMaps = [...project.maps];
+    let nextPendingTeleport: PendingTeleport | null = null;
 
     for (const evt of matched) {
       const effect = executeEventActions(evt.id, evt.actions, nextSave);
       nextSave = effect.nextSave;
       nextDialogs = [...nextDialogs, ...effect.dialogQueue];
+      if (effect.pendingTeleport) nextPendingTeleport = effect.pendingTeleport;
 
       for (const edgeChange of effect.openEdges) {
         nextMaps = nextMaps.map((m) => {
@@ -282,6 +590,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       project: { ...project, maps: nextMaps },
       save: nextSave,
       dialogQueue: nextDialogs,
+      pendingTeleport: nextPendingTeleport,
       systemMessage: null,
     });
   },
@@ -318,9 +627,47 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set({ dialogQueue: dialogQueue.slice(1) });
   },
 
+  resolvePendingTeleport: (confirmed) => {
+    const { pendingTeleport, project, save } = get();
+    if (!pendingTeleport) return;
+    if (!confirmed) {
+      set({ pendingTeleport: null });
+      return;
+    }
+
+    const targetMap = project.maps.find((m) => m.id === pendingTeleport.mapId);
+    const nextPos = {
+      x: pendingTeleport.x,
+      y: pendingTeleport.y,
+      facing: pendingTeleport.facing ?? save.position.facing,
+    };
+    const explored = targetMap
+      ? computeExploredTiles(
+          targetMap,
+          nextPos,
+          nextPos.facing,
+          save.exploredTiles[pendingTeleport.mapId] ?? [],
+        )
+      : save.exploredTiles[pendingTeleport.mapId] ?? [];
+
+    set({
+      save: {
+        ...save,
+        mapId: pendingTeleport.mapId,
+        position: nextPos,
+        exploredTiles: {
+          ...save.exploredTiles,
+          [pendingTeleport.mapId]: explored,
+        },
+      },
+      pendingTeleport: null,
+      systemMessage: targetMap ? `已進入「${targetMap.name}」。` : null,
+    });
+  },
+
   clearSystemMessage: () => set({ systemMessage: null }),
 
-  combatAttack: (targetEnemyId, mode) => {
+  combatAttack: (mode) => {
     const { combat, project, save } = get();
     if (!combat || combat.result !== 'ongoing') return;
     const actor = combat.turnQueue[combat.currentTurnIndex];
@@ -328,23 +675,40 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const member = save.party.find((m) => m.id === actor.id);
     if (!member) return;
 
+    if (mode === 'ranged' && combat.spawnId) {
+      const map = project.maps.find((m) => m.id === save.mapId);
+      const spawn = map?.spawns.find((s) => s.id === combat.spawnId);
+      if (spawn && !isFacingTarget(save.position, spawn.position)) {
+        set({
+          combat: {
+            ...combat,
+            logs: [...combat.logs, '未面向敵人，無法進行遠距射擊！請先轉向（Q/E）。'],
+          },
+        });
+        return;
+      }
+    }
+
     let nextCombat = performPartyAttack(
       combat,
       member,
-      targetEnemyId,
       mode,
       project.database,
     );
     if (nextCombat.result === 'ongoing') {
       nextCombat = advanceTurn(nextCombat, save.party);
-      const resolved = processEnemyTurns(nextCombat, save);
-      set({ combat: resolved.combat, save: resolved.save });
+      const resolved = processEnemyTurns(nextCombat, save, project);
+      set({
+        project: resolved.project,
+        combat: resolved.combat,
+        save: resolved.save,
+      });
     } else {
       set({ combat: nextCombat });
     }
   },
 
-  combatCastSpell: (spellId, targetId) => {
+  combatCastSpell: (spellId) => {
     const { combat, project, save } = get();
     if (!combat || combat.result !== 'ongoing') return;
     const actor = combat.turnQueue[combat.currentTurnIndex];
@@ -353,21 +717,39 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const spell = project.database.spells.find((s) => s.id === spellId);
     if (!member || !spell) return;
 
-    const res = performPartySpell(combat, member, spell, save.party, targetId);
+    if (spell.effectType === 'damage' && combat.spawnId) {
+      const map = project.maps.find((m) => m.id === save.mapId);
+      const spawn = map?.spawns.find((s) => s.id === combat.spawnId);
+      if (spawn && !isFacingTarget(save.position, spawn.position)) {
+        set({
+          combat: {
+            ...combat,
+            logs: [...combat.logs, '未面向敵人，無法施放攻擊法術！請先轉向（Q/E）。'],
+          },
+        });
+        return;
+      }
+    }
+
+    const res = performPartySpell(combat, member, spell, save.party);
     let nextCombat = res.combat;
     let nextSave = { ...save, party: res.party };
 
     if (nextCombat.result === 'ongoing') {
       nextCombat = advanceTurn(nextCombat, nextSave.party);
-      const resolved = processEnemyTurns(nextCombat, nextSave);
-      set({ combat: resolved.combat, save: resolved.save });
+      const resolved = processEnemyTurns(nextCombat, nextSave, project);
+      set({
+        project: resolved.project,
+        combat: resolved.combat,
+        save: resolved.save,
+      });
     } else {
       set({ combat: nextCombat, save: nextSave });
     }
   },
 
   combatDefend: () => {
-    const { combat, save } = get();
+    const { combat, project, save } = get();
     if (!combat || combat.result !== 'ongoing') return;
     const actor = combat.turnQueue[combat.currentTurnIndex];
     if (!actor || actor.kind !== 'party') return;
@@ -380,30 +762,39 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       logs: [...combat.logs, `${member.name} 採取防禦姿態（減免 50% 傷害）。`],
     };
     nextCombat = advanceTurn(nextCombat, save.party);
-    const resolved = processEnemyTurns(nextCombat, save);
-    set({ combat: resolved.combat, save: resolved.save });
+    const resolved = processEnemyTurns(nextCombat, save, project);
+    set({
+      project: resolved.project,
+      combat: resolved.combat,
+      save: resolved.save,
+    });
   },
 
   combatRetreat: () => {
-    const { combat, save } = get();
-    if (!combat || combat.result !== 'ongoing') return;
-    if (Math.random() < 0.65) {
+    const { combat, project, save } = get();
+    if (!combat || combat.result !== 'ongoing' || combat.distance > 1) return;
+    const chance = calculateRetreatChance(combat, save.party);
+    if (Math.random() < chance) {
       set({
         combat: {
           ...combat,
           result: 'retreated',
           active: false,
-          logs: [...combat.logs, '成功撤退！'],
+          logs: [...combat.logs, `成功撤退！（成功率 ${Math.round(chance * 100)}%）`],
         },
       });
     } else {
       let nextCombat: CombatState = {
         ...combat,
-        logs: [...combat.logs, '撤退失敗！'],
+        logs: [...combat.logs, `撤退失敗！（成功率 ${Math.round(chance * 100)}%）`],
       };
       nextCombat = advanceTurn(nextCombat, save.party);
-      const resolved = processEnemyTurns(nextCombat, save);
-      set({ combat: resolved.combat, save: resolved.save });
+      const resolved = processEnemyTurns(nextCombat, save, project);
+      set({
+        project: resolved.project,
+        combat: resolved.combat,
+        save: resolved.save,
+      });
     }
   },
 
@@ -441,15 +832,264 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   resetGame: () => {
-    const freshProject = createStarterProject();
-    const freshSave = createStarterSaveState(freshProject);
+    const currentProject = get().project;
+    const freshSave = createStarterSaveState(currentProject);
     set({
-      project: freshProject,
       save: freshSave,
       combat: null,
       dialogQueue: [],
       defeatedSpawnIds: [],
+      wizardEyeActive: false,
       systemMessage: '已重新開始冒險。',
+    });
+  },
+
+  toggleEquipItem: (memberId, slotIndex) => {
+    const { project, save } = get();
+    const member = save.party.find((m) => m.id === memberId);
+    const slot = member?.inventory[slotIndex];
+    if (!member || !slot) return;
+    const itemDef = project.database.items.find((i) => i.id === slot.itemId);
+    const classDef = project.database.classes.find((c) => c.id === member.classId);
+    if (!itemDef || !classDef) return;
+
+    if (itemDef.type === 'consumable' || itemDef.type === 'quest_key') {
+      set({ systemMessage: `「${itemDef.name}」無法裝備。` });
+      return;
+    }
+    if (!slot.equipped && !classDef.canEquipTypes.includes(itemDef.type)) {
+      set({ systemMessage: `${classDef.name} 無法裝備此類物品。` });
+      return;
+    }
+
+    const nextParty = save.party.map((m) => {
+      if (m.id !== memberId) return m;
+      const nextInv = m.inventory.map((s, idx) =>
+        idx === slotIndex ? { ...s, equipped: !s.equipped } : s,
+      );
+      return { ...m, inventory: nextInv };
+    });
+
+    set({
+      save: { ...save, party: nextParty },
+      systemMessage: `${member.name} ${slot.equipped ? '卸下了' : '裝備了'}「${itemDef.name}」。`,
+    });
+  },
+
+  useInventoryItem: (memberId, slotIndex) => {
+    const { project, save } = get();
+    const member = save.party.find((m) => m.id === memberId);
+    const slot = member?.inventory[slotIndex];
+    if (!member || !slot) return;
+    const itemDef = project.database.items.find((i) => i.id === slot.itemId);
+    if (!itemDef || itemDef.type !== 'consumable') return;
+
+    const healHp = itemDef.healHp ?? 0;
+    const healSp = itemDef.healSp ?? 0;
+
+    const nextParty = save.party.map((m) => {
+      if (m.id !== memberId) return m;
+      return {
+        ...m,
+        hp: { ...m.hp, current: Math.min(m.hp.max, m.hp.current + healHp) },
+        sp: { ...m.sp, current: Math.min(m.sp.max, m.sp.current + healSp) },
+        inventory: m.inventory.filter((_, idx) => idx !== slotIndex),
+      };
+    });
+
+    set({
+      save: { ...save, party: nextParty },
+      systemMessage: `${member.name} 使用了「${itemDef.name}」。`,
+    });
+  },
+
+  dropInventoryItem: (memberId, slotIndex) => {
+    const { project, save } = get();
+    const member = save.party.find((m) => m.id === memberId);
+    const slot = member?.inventory[slotIndex];
+    if (!member || !slot) return;
+    const itemDef = project.database.items.find((i) => i.id === slot.itemId);
+    if (itemDef?.type === 'quest_key') {
+      set({ systemMessage: '任務關鍵道具無法丟棄！' });
+      return;
+    }
+
+    const nextParty = save.party.map((m) =>
+      m.id === memberId
+        ? { ...m, inventory: m.inventory.filter((_, idx) => idx !== slotIndex) }
+        : m,
+    );
+    set({
+      save: { ...save, party: nextParty },
+      systemMessage: `已丟棄「${itemDef?.name ?? slot.itemId}」。`,
+    });
+  },
+
+  castOutOfCombatSpell: (memberId, spellId, beaconAction) => {
+    const { project, save, combat } = get();
+    if (combat) return;
+    const member = save.party.find((m) => m.id === memberId);
+    const spell = project.database.spells.find((s) => s.id === spellId);
+    if (!member || !spell) return;
+
+    if (member.sp.current < spell.spCost) {
+      set({ systemMessage: `${member.name} 法力不足！` });
+      return;
+    }
+
+    const spendSp = (party: PartyMember[]) =>
+      party.map((m) =>
+        m.id === memberId
+          ? { ...m, sp: { ...m.sp, current: m.sp.current - spell.spCost } }
+          : m,
+      );
+
+    if (spell.id === 'wizard_eye') {
+      set({
+        save: { ...save, party: spendSp(save.party) },
+        wizardEyeActive: true,
+        systemMessage: '施放「巫師之眼」！小地圖已顯示附近怪物與暗門。',
+      });
+      return;
+    }
+
+    if (spell.id === 'lloyds_beacon') {
+      if (beaconAction === 'recall') {
+        if (!save.lloydsBeacon) {
+          set({ systemMessage: '尚未設置勞埃德信標！' });
+          return;
+        }
+        const targetMap = project.maps.find((m) => m.id === save.lloydsBeacon!.mapId);
+        const explored = targetMap
+          ? computeExploredTiles(
+              targetMap,
+              save.lloydsBeacon,
+              save.lloydsBeacon.facing,
+              save.exploredTiles[targetMap.id] ?? [],
+            )
+          : save.exploredTiles[save.lloydsBeacon.mapId] ?? [];
+
+        set({
+          save: {
+            ...save,
+            party: spendSp(save.party),
+            mapId: save.lloydsBeacon.mapId,
+            position: { ...save.lloydsBeacon },
+            exploredTiles: {
+              ...save.exploredTiles,
+              [save.lloydsBeacon.mapId]: explored,
+            },
+          },
+          systemMessage: '啟動勞埃德信標！隊伍瞬間傳送回信標位置。',
+        });
+      } else {
+        set({
+          save: {
+            ...save,
+            party: spendSp(save.party),
+            lloydsBeacon: {
+              mapId: save.mapId,
+              ...save.position,
+            },
+          },
+          systemMessage: `已在 (${save.position.x}, ${save.position.y}) 設置勞埃德信標。`,
+        });
+      }
+      return;
+    }
+
+    if (spell.effectType === 'heal') {
+      const healAmount = spell.power + Math.floor(member.stats.personality / 3);
+      const nextParty = spendSp(save.party).map((m) => {
+        if (m.hp.current <= 0) return m;
+        if (spell.target === 'single_ally' && m.id !== memberId) return m;
+        return {
+          ...m,
+          hp: { ...m.hp, current: Math.min(m.hp.max, m.hp.current + healAmount) },
+        };
+      });
+      set({
+        save: { ...save, party: nextParty },
+        systemMessage: `${member.name} 施放了「${spell.name}」。`,
+      });
+    }
+  },
+
+  recruitHireling: (templateId) => {
+    const { project, save } = get();
+    const currentMap = project.maps.find((m) => m.id === save.mapId);
+    if (currentMap?.type !== 'town') {
+      set({ systemMessage: '只能在城鎮地圖招募傭兵！' });
+      return;
+    }
+    if (save.party.length >= 6) {
+      set({ systemMessage: '隊伍已滿 6 人，無法再招募傭兵！' });
+      return;
+    }
+    if (save.party.some((m) => m.id === templateId)) {
+      set({ systemMessage: '該傭兵已經在隊伍中了。' });
+      return;
+    }
+    const tpl = project.database.hirelings.find((h) => h.id === templateId);
+    const classDef = tpl
+      ? project.database.classes.find((c) => c.id === tpl.classId)
+      : undefined;
+    if (!tpl || !classDef) return;
+
+    if (save.gold < tpl.hireCost) {
+      set({ systemMessage: `金幣不足（需要 ${tpl.hireCost} 金幣）！` });
+      return;
+    }
+
+    const maxHp = calculateMaxHp(tpl.level, tpl.stats.endurance, classDef);
+    const maxSp = calculateMaxSp(
+      tpl.level,
+      tpl.stats.intelligence,
+      tpl.stats.personality,
+      classDef,
+    );
+
+    const newMember: PartyMember = {
+      id: tpl.id,
+      name: tpl.name,
+      portraitAssetId: tpl.portraitAssetId,
+      raceId: tpl.raceId,
+      classId: tpl.classId,
+      isHireling: true,
+      level: tpl.level,
+      xp: 0,
+      hp: { current: maxHp, max: maxHp },
+      sp: { current: maxSp, max: maxSp },
+      stats: { ...tpl.stats },
+      status: 'normal',
+      skillIds: [...tpl.skillIds],
+      spellIds: [...tpl.spellIds],
+      inventory: tpl.startingItemIds.map((itemId) => ({
+        itemId,
+        equipped: true,
+      })),
+    };
+
+    set({
+      save: {
+        ...save,
+        gold: save.gold - tpl.hireCost,
+        party: [...save.party, newMember],
+      },
+      systemMessage: `${tpl.name} 加入了隊伍！`,
+    });
+  },
+
+  dismissHireling: (memberId) => {
+    const { save } = get();
+    const target = save.party.find((m) => m.id === memberId && m.isHireling);
+    if (!target) return;
+    set({
+      save: {
+        ...save,
+        party: save.party.filter((m) => m.id !== memberId),
+      },
+      systemMessage: `${target.name} 已離開隊伍。`,
     });
   },
 }));

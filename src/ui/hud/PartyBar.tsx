@@ -5,9 +5,19 @@ interface PartyBarProps {
   party: PartyMember[];
   classes: ClassDef[];
   activeMemberId?: string;
+  canRecruit: boolean;
+  onSelectMember: (memberId: string) => void;
+  onOpenTavern: () => void;
 }
 
-export function PartyBar({ party, classes, activeMemberId }: PartyBarProps) {
+export function PartyBar({
+  party,
+  classes,
+  activeMemberId,
+  canRecruit,
+  onSelectMember,
+  onOpenTavern,
+}: PartyBarProps) {
   const slots = Array.from({ length: 6 }, (_, i) => party[i] ?? null);
 
   return (
@@ -17,10 +27,21 @@ export function PartyBar({ party, classes, activeMemberId }: PartyBarProps) {
           return (
             <div
               key={`empty-${idx}`}
+              onClick={canRecruit ? onOpenTavern : undefined}
               className="portrait-card"
-              style={{ opacity: 0.35, justifyContent: 'center', fontSize: 12 }}
+              style={{
+                opacity: canRecruit ? 0.65 : 0.3,
+                justifyContent: 'center',
+                fontSize: 12,
+                cursor: canRecruit ? 'pointer' : 'not-allowed',
+              }}
+              title={
+                canRecruit
+                  ? '點擊開啟冒險者酒館招募傭兵'
+                  : '僅限在城鎮地圖招募傭兵'
+              }
             >
-              空位（可招募傭兵）
+              + 招募傭兵
             </div>
           );
         }
@@ -36,7 +57,10 @@ export function PartyBar({ party, classes, activeMemberId }: PartyBarProps) {
         return (
           <div
             key={member.id}
+            onClick={() => onSelectMember(member.id)}
             className={`portrait-card ${isActive ? 'active-turn' : ''}`}
+            style={{ cursor: 'pointer' }}
+            title="點擊查看角色屬性、18格背包與法術書"
           >
             <img
               src={assetResolver.getDataUrl(member.portraitAssetId)}

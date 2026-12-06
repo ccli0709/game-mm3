@@ -1,0 +1,805 @@
+import { Plus, Trash2 } from 'lucide-react';
+import type {
+  Action,
+  Condition,
+  EventData,
+  Facing,
+  ProjectData,
+  TriggerType,
+} from '../../core/index.ts';
+
+interface EventBlockEditorProps {
+  mapId: string;
+  x: number;
+  y: number;
+  project: ProjectData;
+  onChangeEvents: (nextEvents: EventData[]) => void;
+}
+
+const TRIGGER_LABELS: Record<TriggerType, string> = {
+  on_step: '踩入地格時 (on_step)',
+  on_interact: '按空白鍵互動時 (on_interact)',
+  on_facing_wall: '面向牆面互動 (on_facing_wall)',
+  on_monster_defeat: '擊敗怪物後 (on_monster_defeat)',
+};
+
+function moveItem<T>(list: T[], index: number, delta: -1 | 1): T[] {
+  const target = index + delta;
+  if (target < 0 || target >= list.length) return list;
+  const next = [...list];
+  const [item] = next.splice(index, 1);
+  next.splice(target, 0, item);
+  return next;
+}
+
+export function EventBlockEditor({
+  mapId,
+  x,
+  y,
+  project,
+  onChangeEvents,
+}: EventBlockEditorProps) {
+  const tileEvents = project.events.filter(
+    (e) => e.mapId === mapId && e.x === x && e.y === y,
+  );
+
+  const updateEvent = (updated: EventData) => {
+    onChangeEvents(
+      project.events.map((e) => (e.id === updated.id ? updated : e)),
+    );
+  };
+
+  const addEvent = () => {
+    const newEvt: EventData = {
+      id: `evt_${Date.now()}`,
+      name: `事件 (${x}, ${y})`,
+      mapId,
+      x,
+      y,
+      trigger: 'on_interact',
+      repeatable: false,
+      conditionMode: 'all',
+      conditions: [],
+      actions: [{ type: 'show_dialog', speaker: '系統', text: '這是一個新事件。' }],
+    };
+    onChangeEvents([...project.events, newEvt]);
+  };
+
+  const deleteEvent = (id: string) => {
+    onChangeEvents(project.events.filter((e) => e.id !== id));
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}
+      >
+        <strong style={{ fontSize: 12, color: '#d4af37' }}>
+          TCA 事件積木（{tileEvents.length}）
+        </strong>
+        <button type="button" className="btn" onClick={addEvent}>
+          <Plus size={12} /> 新增事件
+        </button>
+      </div>
+
+      {tileEvents.map((evt) => (
+        <div
+          key={evt.id}
+          style={{
+            background: '#131722',
+            border: '1px solid #2d3548',
+            borderRadius: 6,
+            padding: 8,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            fontSize: 12,
+          }}
+        >
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input
+              type="text"
+              value={evt.name}
+              onChange={(e) => updateEvent({ ...evt, name: e.target.value })}
+              style={{
+                flex: 1,
+                background: '#0d0f14',
+                color: '#e6e2d8',
+                border: '1px solid #2d3548',
+                borderRadius: 4,
+                padding: '3px 6px',
+                fontSize: 12,
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => deleteEvent(evt.id)}
+              title="刪除事件"
+            >
+              <Trash2 size={12} />
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 6 }}>
+            <select
+              value={evt.trigger}
+              onChange={(e) =>
+                updateEvent({ ...evt, trigger: e.target.value as TriggerType })
+              }
+              style={{
+                background: '#0d0f14',
+                color: '#e6e2d8',
+                border: '1px solid #2d3548',
+                borderRadius: 4,
+                padding: '3px 6px',
+                fontSize: 11,
+              }}
+            >
+              {Object.entries(TRIGGER_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <input
+                type="checkbox"
+                checked={evt.repeatable}
+                onChange={(e) =>
+                  updateEvent({ ...evt, repeatable: e.target.checked })
+                }
+              />
+              可重複
+            </label>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div>
+              <span style={{ color: '#9aa3b2' }}>面對方向：</span>
+              <select
+                value={evt.facing ?? ''}
+                onChange={(e) =>
+                  updateEvent({
+                    ...evt,
+                    facing: (e.target.value || undefined) as Facing | undefined,
+                  })
+                }
+                style={{
+                  background: '#0d0f14',
+                  color: '#e6e2d8',
+                  border: '1px solid #2d3548',
+                  borderRadius: 4,
+                  padding: '2px 6px',
+                  fontSize: 11,
+                }}
+              >
+                <option value="">不限</option>
+                <option value="N">北 (N)</option>
+                <option value="E">東 (E)</option>
+                <option value="S">南 (S)</option>
+                <option value="W">西 (W)</option>
+              </select>
+            </div>
+            <div>
+              <span style={{ color: '#9aa3b2' }}>3D 圖示：</span>
+              <select
+                value={evt.spriteAssetId ?? ''}
+                onChange={(e) =>
+                  updateEvent({
+                    ...evt,
+                    spriteAssetId: e.target.value || undefined,
+                  })
+                }
+                style={{
+                  background: '#0d0f14',
+                  color: '#e6e2d8',
+                  border: '1px solid #2d3548',
+                  borderRadius: 4,
+                  padding: '2px 6px',
+                  fontSize: 11,
+                }}
+              >
+                <option value="">無圖示</option>
+                <option value="npc_elder">湧泉鎮長老</option>
+                <option value="monster_goblin">哥布林</option>
+                <option value="monster_skeleton">骷髏兵</option>
+              </select>
+            </div>
+          </div>
+
+          {/* 條件區 */}
+          <div style={{ borderTop: '1px solid #2d3548', paddingTop: 6 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                marginBottom: 4,
+              }}
+            >
+              <span style={{ color: '#38bdf8', fontWeight: 700 }}>
+                條件（Conditions）
+              </span>
+              <button
+                type="button"
+                className="btn"
+                style={{ padding: '2px 6px', fontSize: 11 }}
+                onClick={() => {
+                  const newCond: Condition = {
+                    type: 'flag_equals',
+                    flagKey: 'new_flag',
+                    value: true,
+                  };
+                  updateEvent({
+                    ...evt,
+                    conditions: [...evt.conditions, newCond],
+                  });
+                }}
+              >
+                + 條件
+              </button>
+            </div>
+            {evt.conditions.map((cond, idx) => (
+              <div
+                key={idx}
+                style={{
+                  display: 'flex',
+                  gap: 4,
+                  alignItems: 'center',
+                  marginBottom: 4,
+                }}
+              >
+                <select
+                  value={cond.type}
+                  onChange={(e) => {
+                    const t = e.target.value as Condition['type'];
+                    let next: Condition;
+                    if (t === 'has_item') {
+                      next = {
+                        type: 'has_item',
+                        itemId: project.database.items[0]?.id ?? 'crypt_key',
+                      };
+                    } else if (t === 'has_gold') {
+                      next = { type: 'has_gold', amount: 50 };
+                    } else if (t === 'has_skill') {
+                      next = {
+                        type: 'has_skill',
+                        skillId: project.database.skills[0]?.id ?? 'thievery',
+                      };
+                    } else {
+                      next = {
+                        type: 'flag_equals',
+                        flagKey: 'new_flag',
+                        value: true,
+                      };
+                    }
+                    const nextConds = [...evt.conditions];
+                    nextConds[idx] = next;
+                    updateEvent({ ...evt, conditions: nextConds });
+                  }}
+                  style={{
+                    background: '#0d0f14',
+                    color: '#e6e2d8',
+                    border: '1px solid #2d3548',
+                    borderRadius: 4,
+                    fontSize: 11,
+                    padding: 2,
+                  }}
+                >
+                  <option value="flag_equals">旗標等於</option>
+                  <option value="has_item">持有道具</option>
+                  <option value="has_gold">持有金幣</option>
+                  <option value="has_skill">擁有技能</option>
+                </select>
+
+                {cond.type === 'flag_equals' && (
+                  <input
+                    type="text"
+                    value={cond.flagKey}
+                    onChange={(e) => {
+                      const nextConds = [...evt.conditions];
+                      nextConds[idx] = { ...cond, flagKey: e.target.value };
+                      updateEvent({ ...evt, conditions: nextConds });
+                    }}
+                    placeholder="flagKey"
+                    style={{
+                      flex: 1,
+                      background: '#0d0f14',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                      padding: '2px 4px',
+                    }}
+                  />
+                )}
+                {cond.type === 'has_item' && (
+                  <select
+                    value={cond.itemId}
+                    onChange={(e) => {
+                      const nextConds = [...evt.conditions];
+                      nextConds[idx] = { ...cond, itemId: e.target.value };
+                      updateEvent({ ...evt, conditions: nextConds });
+                    }}
+                    style={{
+                      flex: 1,
+                      background: '#0d0f14',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                      padding: 2,
+                    }}
+                  >
+                    {project.database.items.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {cond.type === 'has_gold' && (
+                  <input
+                    type="number"
+                    value={cond.amount}
+                    onChange={(e) => {
+                      const nextConds = [...evt.conditions];
+                      nextConds[idx] = {
+                        ...cond,
+                        amount: Math.max(0, Number(e.target.value) || 0),
+                      };
+                      updateEvent({ ...evt, conditions: nextConds });
+                    }}
+                    style={{
+                      width: 70,
+                      background: '#0d0f14',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                      padding: '2px 4px',
+                    }}
+                  />
+                )}
+
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={idx === 0}
+                  title="上移條件"
+                  style={{ padding: '2px 5px', fontSize: 11 }}
+                  onClick={() =>
+                    updateEvent({
+                      ...evt,
+                      conditions: moveItem(evt.conditions, idx, -1),
+                    })
+                  }
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={idx === evt.conditions.length - 1}
+                  title="下移條件"
+                  style={{ padding: '2px 5px', fontSize: 11 }}
+                  onClick={() =>
+                    updateEvent({
+                      ...evt,
+                      conditions: moveItem(evt.conditions, idx, 1),
+                    })
+                  }
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ padding: '2px 5px', fontSize: 11 }}
+                  onClick={() =>
+                    updateEvent({
+                      ...evt,
+                      conditions: evt.conditions.filter((_, i) => i !== idx),
+                    })
+                  }
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* 動作區 */}
+          <div style={{ borderTop: '1px solid #2d3548', paddingTop: 6 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                marginBottom: 4,
+              }}
+            >
+              <span style={{ color: '#4ade80', fontWeight: 700 }}>
+                動作（Actions）
+              </span>
+              <button
+                type="button"
+                className="btn"
+                style={{ padding: '2px 6px', fontSize: 11 }}
+                onClick={() => {
+                  const newAct: Action = {
+                    type: 'show_dialog',
+                    speaker: '系統',
+                    text: '新訊息',
+                  };
+                  updateEvent({ ...evt, actions: [...evt.actions, newAct] });
+                }}
+              >
+                + 動作
+              </button>
+            </div>
+            {evt.actions.map((act, idx) => (
+              <div
+                key={idx}
+                style={{
+                  background: '#0d0f14',
+                  border: '1px solid #232938',
+                  borderRadius: 4,
+                  padding: 6,
+                  marginBottom: 4,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}>
+                  <select
+                    value={act.type}
+                    onChange={(e) => {
+                      const t = e.target.value as Action['type'];
+                      let next: Action;
+                      switch (t) {
+                        case 'set_flag':
+                          next = { type: 'set_flag', flagKey: 'new_flag', value: true };
+                          break;
+                        case 'give_item':
+                          next = {
+                            type: 'give_item',
+                            itemId: project.database.items[0]?.id ?? 'healing_potion',
+                          };
+                          break;
+                        case 'modify_gold':
+                          next = { type: 'modify_gold', amount: 50 };
+                          break;
+                        case 'teleport':
+                          next = {
+                            type: 'teleport',
+                            mapId: project.maps[0]?.id ?? mapId,
+                            x: 0,
+                            y: 0,
+                          };
+                          break;
+                        case 'open_edge':
+                          next = { type: 'open_edge', mapId, x, y, edge: 'N' };
+                          break;
+                        case 'start_combat':
+                          next = {
+                            type: 'start_combat',
+                            monsterIds: [
+                              project.database.monsters[0]?.id ?? 'goblin_scout',
+                            ],
+                            initialDistance: 1,
+                          };
+                          break;
+                        default:
+                          next = {
+                            type: 'show_dialog',
+                            speaker: 'NPC',
+                            text: '對話內容',
+                          };
+                      }
+                      const nextActs = [...evt.actions];
+                      nextActs[idx] = next;
+                      updateEvent({ ...evt, actions: nextActs });
+                    }}
+                    style={{
+                      flex: 1,
+                      background: '#171b24',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                      padding: 2,
+                    }}
+                  >
+                    <option value="show_dialog">顯示對話 / 旁白</option>
+                    <option value="set_flag">設定旗標 (Flag)</option>
+                    <option value="give_item">給予道具</option>
+                    <option value="modify_gold">增減金幣</option>
+                    <option value="teleport">傳送至地圖座標</option>
+                    <option value="open_edge">開啟門/暗門</option>
+                    <option value="start_combat">觸發戰鬥</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={idx === 0}
+                    title="上移動作"
+                    style={{ padding: '2px 5px', fontSize: 11 }}
+                    onClick={() =>
+                      updateEvent({
+                        ...evt,
+                        actions: moveItem(evt.actions, idx, -1),
+                      })
+                    }
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={idx === evt.actions.length - 1}
+                    title="下移動作"
+                    style={{ padding: '2px 5px', fontSize: 11 }}
+                    onClick={() =>
+                      updateEvent({
+                        ...evt,
+                        actions: moveItem(evt.actions, idx, 1),
+                      })
+                    }
+                  >
+                    ↓
+                  </button>
+                  {evt.actions.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ padding: '2px 5px', fontSize: 11 }}
+                      onClick={() =>
+                        updateEvent({
+                          ...evt,
+                          actions: evt.actions.filter((_, i) => i !== idx),
+                        })
+                      }
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                {act.type === 'show_dialog' && (
+                  <>
+                    <input
+                      type="text"
+                      value={act.speaker ?? ''}
+                      placeholder="說話者（選填）"
+                      onChange={(e) => {
+                        const nextActs = [...evt.actions];
+                        nextActs[idx] = { ...act, speaker: e.target.value };
+                        updateEvent({ ...evt, actions: nextActs });
+                      }}
+                      style={{
+                        background: '#171b24',
+                        color: '#e6e2d8',
+                        border: '1px solid #2d3548',
+                        borderRadius: 4,
+                        fontSize: 11,
+                        padding: '2px 4px',
+                      }}
+                    />
+                    <textarea
+                      rows={2}
+                      value={act.text}
+                      onChange={(e) => {
+                        const nextActs = [...evt.actions];
+                        nextActs[idx] = { ...act, text: e.target.value };
+                        updateEvent({ ...evt, actions: nextActs });
+                      }}
+                      style={{
+                        background: '#171b24',
+                        color: '#e6e2d8',
+                        border: '1px solid #2d3548',
+                        borderRadius: 4,
+                        fontSize: 11,
+                        padding: '2px 4px',
+                      }}
+                    />
+                  </>
+                )}
+
+                {act.type === 'set_flag' && (
+                  <input
+                    type="text"
+                    value={act.flagKey}
+                    placeholder="flagKey"
+                    onChange={(e) => {
+                      const nextActs = [...evt.actions];
+                      nextActs[idx] = { ...act, flagKey: e.target.value };
+                      updateEvent({ ...evt, actions: nextActs });
+                    }}
+                    style={{
+                      background: '#171b24',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                      padding: '2px 4px',
+                    }}
+                  />
+                )}
+
+                {act.type === 'give_item' && (
+                  <select
+                    value={act.itemId}
+                    onChange={(e) => {
+                      const nextActs = [...evt.actions];
+                      nextActs[idx] = { ...act, itemId: e.target.value };
+                      updateEvent({ ...evt, actions: nextActs });
+                    }}
+                    style={{
+                      background: '#171b24',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                      padding: 2,
+                    }}
+                  >
+                    {project.database.items.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {act.type === 'modify_gold' && (
+                  <input
+                    type="number"
+                    value={act.amount}
+                    onChange={(e) => {
+                      const nextActs = [...evt.actions];
+                      nextActs[idx] = { ...act, amount: Number(e.target.value) || 0 };
+                      updateEvent({ ...evt, actions: nextActs });
+                    }}
+                    style={{
+                      background: '#171b24',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                      padding: '2px 4px',
+                    }}
+                  />
+                )}
+
+                {act.type === 'teleport' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <select
+                        value={act.mapId}
+                        onChange={(e) => {
+                          const nextActs = [...evt.actions];
+                          nextActs[idx] = { ...act, mapId: e.target.value };
+                          updateEvent({ ...evt, actions: nextActs });
+                        }}
+                        style={{
+                          flex: 1,
+                          background: '#171b24',
+                          color: '#e6e2d8',
+                          border: '1px solid #2d3548',
+                          borderRadius: 4,
+                          fontSize: 11,
+                        }}
+                      >
+                        {project.maps.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        value={act.x}
+                        min={0}
+                        onChange={(e) => {
+                          const nextActs = [...evt.actions];
+                          nextActs[idx] = { ...act, x: Math.max(0, Number(e.target.value) || 0) };
+                          updateEvent({ ...evt, actions: nextActs });
+                        }}
+                        style={{ width: 42, background: '#171b24', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11 }}
+                      />
+                      <input
+                        type="number"
+                        value={act.y}
+                        min={0}
+                        onChange={(e) => {
+                          const nextActs = [...evt.actions];
+                          nextActs[idx] = { ...act, y: Math.max(0, Number(e.target.value) || 0) };
+                          updateEvent({ ...evt, actions: nextActs });
+                        }}
+                        style={{ width: 42, background: '#171b24', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, fontSize: 11 }}
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={act.confirmText ?? ''}
+                      placeholder="確認提示（選填，有填寫會先問「是 / 否」）"
+                      onChange={(e) => {
+                        const nextActs = [...evt.actions];
+                        nextActs[idx] = {
+                          ...act,
+                          confirmText: e.target.value || undefined,
+                        };
+                        updateEvent({ ...evt, actions: nextActs });
+                      }}
+                      style={{
+                        background: '#171b24',
+                        color: '#e6e2d8',
+                        border: '1px solid #2d3548',
+                        borderRadius: 4,
+                        fontSize: 11,
+                        padding: '3px 6px',
+                      }}
+                    />
+                  </div>
+                )}
+
+                {act.type === 'open_edge' && (
+                  <select
+                    value={act.edge}
+                    onChange={(e) => {
+                      const nextActs = [...evt.actions];
+                      nextActs[idx] = { ...act, edge: e.target.value as Facing };
+                      updateEvent({ ...evt, actions: nextActs });
+                    }}
+                    style={{
+                      background: '#171b24',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                    }}
+                  >
+                    <option value="N">北牆 (N)</option>
+                    <option value="E">東牆 (E)</option>
+                    <option value="S">南牆 (S)</option>
+                    <option value="W">西牆 (W)</option>
+                  </select>
+                )}
+
+                {act.type === 'start_combat' && (
+                  <select
+                    value={act.monsterIds[0] ?? ''}
+                    onChange={(e) => {
+                      const nextActs = [...evt.actions];
+                      nextActs[idx] = { ...act, monsterIds: [e.target.value] };
+                      updateEvent({ ...evt, actions: nextActs });
+                    }}
+                    style={{
+                      background: '#171b24',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      fontSize: 11,
+                    }}
+                  >
+                    {project.database.monsters.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

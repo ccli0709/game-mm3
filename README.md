@@ -1,32 +1,60 @@
-# React + TypeScript + Vite
+# 幻島歷險記：自訂引擎（game-mm3）
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+一款致敬經典 RPG《魔法門III：幻島歷險記》（*Might and Magic III: Isles of Terra*）的 **純 Web 第一人稱網格回合制 RPG 與自訂編輯器**，全介面與內建內容採繁體中文（`zh-TW`）。
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 設計理念
 
-## React Compiler
+1. **經典 Blobber 探索 × 距離感戰鬥**
+   * 保留第一人稱 90° 網格探索、最多 6 人隊伍編制（4 名主角 + 2 名城鎮招募傭兵）、每人 18 格背包，以及「遠距接戰（2–3 格可移動、可射擊）→ 近戰貼身（0–1 格鎖定移動、肉搏與撤退）」的標誌性回合戰鬥節奏。
+   * 遠距射擊與攻擊法術須**面向敵人**才可發動，強化第一人稱空間方位感。
+2. **現代化遊玩輔助**
+   * 預設提供戰爭迷霧小地圖與自動追蹤的任務日誌，並保留 *巫師之眼（透視怪物與暗門）*、*勞埃德信標（定點傳送）* 等經典法術。
+3. **遊玩與後台創作一體化（Zero-Backend）**
+   * 遊戲 Runtime 與後台編輯器共用同一套 TypeScript + Zod 資料模型，不需架設伺服器即可透過瀏覽器 IndexedDB 自動暫存、匯出 `.mm3proj.json` 分享，或在開發模式下直接寫回預設專案檔。
+   * 透過 **TCA（Trigger → Condition → Action）事件積木**，無須寫程式即可自訂對話、傳送確認、上鎖機關與伏擊戰鬥。
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the Oxlint configuration
+## 快速啟動
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+```bash
+# 1. 安裝套件
+npm install
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+# 2. 啟動開發伺服器（支援後台直接寫入 src/data/starterProject.json）
+npm run dev
+
+# 3. 正式建置與靜態檢查
+npm run build
+npm run lint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+---
+
+## 操作方式
+
+### 遊玩模式（Play Mode）
+
+| 操作 | 按鍵 / 介面 | 說明 |
+| :--- | :--- | :--- |
+| **前進 / 後退** | `W` / `S`（或 `↑` / `↓`） | 沿目前面向前後移動一格；撞牆會有前衝彈回提示 |
+| **左轉 / 右轉** | `Q` / `E`（或 `←` / `→`） | 原地旋轉 90° 視角 |
+| **左平移 / 右平移** | `A` / `D` | 不改變朝向，向左右橫移一格 |
+| **調查 / 互動** | `空白鍵` / `Enter` / 右側「互動」按鈕 | 與 NPC、門、傳送點或機關互動 |
+| **角色面板與背包** | 點擊底部隊伍頭像 | 查看 7 大主屬性、穿脫裝備、使用藥水、施放非戰鬥法術 |
+| **招募傭兵** | 右側「冒險者酒館」或點擊底部「+ 招募傭兵」 | **僅限城鎮地圖使用**，最多將隊伍擴充至 6 人 |
+| **紮營休息 / 任務日誌** | 右側按鈕 | 休息恢復 HP/SP（消耗食物並推進天數）；查看主/支線進度 |
+
+#### 戰鬥規則重點
+* **遠距階段（距離 `2~3` 格）**：仍可移動（移動即結束我方回合，走離超過 3 格可脫離）；「撤退」按鈕停用；遠距射擊與攻擊法術須面向敵人，目標隨機挑選。
+* **近戰階段（距離 `0~1` 格）**：無法移動與轉向；開放「近戰攻擊」與「撤退」（撤退成功率隨敵人強度降低）。
+
+### 後台編輯器（Editor Mode）
+
+點擊頂部工具列的 **「後台編輯器」** 即可切換：
+1. **地圖與事件**：切換或新增地圖、使用地板筆刷與四向牆面/門設定、放置怪物生成點（`M`），並在右側編輯 **TCA 事件積木**（支援條件/動作 `↑↓` 排序、傳送「是/否」確認提示與 3D NPC 圖示），隨時點擊 **「從此格位試玩」** 原地測試。
+2. **資料庫**：管理怪物、道具、法術數值，並可在 **「自訂 2D 貼圖」** 分頁上傳圖片覆寫內建素材 ID（如 `wall_stone`、`npc_elder`）。
+3. **任務與對話**：編輯主/支線任務階段，右側附有全域旗標（Flags）總覽供對照。
+4. **檢查與匯出**：執行 **Content Linter** 自動檢查斷鏈傳送點、無效 ID 與地圖連通性；支援 `.mm3proj.json` 匯入/匯出，在 `npm run dev` 階段亦可使用頂部 **「寫入預設設定檔 (Dev)」** 直接更新 `src/data/starterProject.json`。

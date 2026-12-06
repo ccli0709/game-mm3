@@ -1,11 +1,16 @@
-import { RotateCcw, Wrench, Gamepad2 } from 'lucide-react';
-import { EditorPlaceholder } from './editor/index.ts';
+import { useEffect } from 'react';
+import { Gamepad2, RotateCcw, Wrench } from 'lucide-react';
+import { EditorView } from './editor/index.ts';
 import { zhTW } from './i18n/zh-TW.ts';
 import { useGameStore } from './store/index.ts';
 import { PlayView } from './ui/index.ts';
 
 export function App() {
-  const { mode, project, setMode, resetGame } = useGameStore();
+  const { mode, project, setMode, resetGame, initStorage } = useGameStore();
+
+  useEffect(() => {
+    void initStorage();
+  }, [initStorage]);
 
   return (
     <div className="app-shell">
@@ -34,7 +39,7 @@ export function App() {
         </div>
       </header>
 
-      {mode === 'play' ? <PlayView /> : <EditorPlaceholder />}
+      {mode === 'play' ? <PlayView /> : <EditorView />}
     </div>
   );
 }

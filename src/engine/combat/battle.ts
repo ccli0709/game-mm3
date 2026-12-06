@@ -60,9 +60,9 @@ export function createCombatState(
 
   const turnQueue = buildTurnQueue(party, enemies);
   const phaseMsg =
-    initialDistance > 0
+    initialDistance >= 2
       ? `遭遇敵人！進入遠距階段（距離 ${initialDistance} 格）。`
-      : '遭遇伏擊！直接進入近戰階段！';
+      : '遭遇敵人！進入近戰階段！';
 
   return {
     active: true,
@@ -139,16 +139,16 @@ export function getEquippedWeaponDamage(
   return { hasWeapon: false, damage: mode === 'melee' ? 2 : 0 };
 }
 
-/** 執行我方角色攻擊 */
+/** 執行我方角色攻擊（隨機挑選存活敵人作為目標） */
 export function performPartyAttack(
   combat: CombatState,
   member: PartyMember,
-  targetEnemyId: string,
   mode: 'melee' | 'ranged',
   db: Database,
 ): CombatState {
-  const enemy = combat.enemies.find((e) => e.instanceId === targetEnemyId && e.hp > 0);
-  if (!enemy) return combat;
+  const aliveEnemies = combat.enemies.filter((e) => e.hp > 0);
+  if (aliveEnemies.length === 0) return combat;
+  const enemy = aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)];
 
   const weapon = getEquippedWeaponDamage(member, db, mode);
   if (mode === 'ranged' && !weapon.hasWeapon) {
@@ -179,13 +179,12 @@ export function performPartyAttack(
   });
 }
 
-/** 執行我方施法 */
+/** 執行我方施法（單體攻擊隨機挑選敵人，單體治療優先治療生命最低的隊友） */
 export function performPartySpell(
   combat: CombatState,
   caster: PartyMember,
   spell: SpellDef,
   party: PartyMember[],
-  targetId?: string,
 ): { combat: CombatState; party: PartyMember[] } {
   if (caster.sp.current < spell.spCost) {
     return {
@@ -206,10 +205,13 @@ export function performPartySpell(
   const logs = [...combat.logs];
 
   if (spell.effectType === 'damage') {
+    const aliveEnemies = nextEnemies.filter((e) => e.hp > 0);
     const targets =
       spell.target === 'all_enemies'
-        ? nextEnemies.filter((e) => e.hp > 0)
-        : nextEnemies.filter((e) => e.instanceId === targetId && e.hp > 0);
+        ? aliveEnemies
+        : aliveEnemies.length > 0
+          ? [aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)]]
+          : [];
 
     for (const t of targets) {
       const dmg = spell.power + Math.floor(caster.stats.intelligence / 3);
@@ -220,9 +222,12 @@ export function performPartySpell(
     }
   } else if (spell.effectType === 'heal') {
     const healAmount = spell.power + Math.floor(caster.stats.personality / 3);
+    const lowestAlly = [...nextParty]
+      .filter((m) => m.hp.current > 0)
+      .sort((a, b) => a.hp.current / a.hp.max - b.hp.current / b.hp.max)[0];
     nextParty = nextParty.map((m) => {
       const shouldHeal =
-        spell.target === 'all_allies' || m.id === targetId;
+        spell.target === 'all_allies' || m.id === lowestAlly?.id;
       if (!shouldHeal || m.hp.current <= 0) return m;
       return {
         ...m,
@@ -238,31 +243,37 @@ export function performPartySpell(
   };
 }
 
-/** 執行單一敵人回合（遠距射擊或推進、近戰攻擊） */
+export interface EnemyTurnResult {
+  combat: CombatState;
+  party: PartyMember[];
+  shouldAdvanceOneTile: boolean;
+}
+
+/** 執行單一敵人回合（遠距階段：具遠攻則射擊，否則標記朝我方移動一格；近戰階段：猛擊） */
 export function performEnemyTurn(
   combat: CombatState,
   enemyId: string,
   party: PartyMember[],
-): { combat: CombatState; party: PartyMember[] } {
+): EnemyTurnResult {
   const enemy = combat.enemies.find((e) => e.instanceId === enemyId && e.hp > 0);
   const aliveParty = party.filter((m) => m.hp.current > 0);
-  if (!enemy || aliveParty.length === 0) return { combat, party };
+  if (!enemy || aliveParty.length === 0) {
+    return { combat, party, shouldAdvanceOneTile: false };
+  }
+
+  // 遠距階段（距離 >= 2）且不具備遠距攻擊能力：朝我方移動一格
+  if (combat.distance >= 2 && !enemy.canRangedAttack) {
+    return {
+      combat,
+      party,
+      shouldAdvanceOneTile: true,
+    };
+  }
 
   const target = aliveParty[Math.floor(Math.random() * aliveParty.length)];
   const isDefending = combat.defendingPartyIds.includes(target.id);
 
-  // 遠距階段且不會遠攻的怪，本回合專注逼近（實際距離推進在回合結束統一結算）
-  if (combat.distance > 0 && !enemy.canRangedAttack) {
-    return {
-      combat: {
-        ...combat,
-        logs: [...combat.logs, `${enemy.name} 快速朝隊伍逼近！`],
-      },
-      party,
-    };
-  }
-
-  const rawDmg = combat.distance > 0 ? enemy.rangedDamage : enemy.meleeDamage;
+  const rawDmg = combat.distance >= 2 ? enemy.rangedDamage : enemy.meleeDamage;
   const dmg = Math.max(1, isDefending ? Math.floor(rawDmg / 2) : rawDmg);
   const nextHp = Math.max(0, target.hp.current - dmg);
 
@@ -276,7 +287,7 @@ export function performEnemyTurn(
       : m,
   );
 
-  const attackMode = combat.distance > 0 ? '遠距射擊' : '猛擊';
+  const attackMode = combat.distance >= 2 ? '遠距射擊' : '猛擊';
   const nextLogs = [
     ...combat.logs,
     `${enemy.name} ${attackMode} ${target.name}，造成 ${dmg} 點傷害${nextHp === 0 ? '（倒下！）' : '。'}`,
@@ -291,10 +302,11 @@ export function performEnemyTurn(
       active: !allDead,
     },
     party: nextParty,
+    shouldAdvanceOneTile: false,
   };
 }
 
-/** 推進下一個行動者；若本輪結束則拉近距離並重洗行動順序 */
+/** 推進下一個行動者；若本輪結束則重洗下一輪行動順序 */
 export function advanceTurn(
   combat: CombatState,
   party: PartyMember[],
@@ -314,23 +326,34 @@ export function advanceTurn(
     nextIdx++;
   }
 
-  // 回合結束：遠距階段時敵人推進 1 格
-  const nextDistance = Math.max(0, combat.distance - 1);
-  const logs = [...combat.logs];
-  if (combat.distance > 0 && nextDistance === 0) {
-    logs.push('敵人已貼身，戰鬥進入近戰階段！');
-  } else if (combat.distance > 0 && nextDistance > 0) {
-    logs.push(`敵人推進至距離 ${nextDistance} 格。`);
-  }
-
   return {
     ...combat,
-    distance: nextDistance,
     turnQueue: buildTurnQueue(party, combat.enemies),
     currentTurnIndex: 0,
     defendingPartyIds: [],
-    logs,
   };
+}
+
+/** 計算撤離成功機率：隨存活敵人強度（數量、HP、速度、傷害）增加而降低 */
+export function calculateRetreatChance(
+  combat: CombatState,
+  party: PartyMember[],
+): number {
+  const aliveEnemies = combat.enemies.filter((e) => e.hp > 0);
+  const aliveParty = party.filter((m) => m.hp.current > 0);
+  if (aliveEnemies.length === 0) return 1;
+
+  const enemyStrength = aliveEnemies.reduce(
+    (sum, e) => sum + e.maxHp * 0.4 + e.speed * 1.5 + e.meleeDamage * 2,
+    0,
+  );
+  const avgPartySpeed =
+    aliveParty.length > 0
+      ? aliveParty.reduce((sum, m) => sum + m.stats.speed, 0) / aliveParty.length
+      : 10;
+
+  const rawChance = 0.85 + (avgPartySpeed - 10) * 0.015 - enemyStrength * 0.004;
+  return Math.max(0.15, Math.min(0.9, rawChance));
 }
 
 function checkCombatEnd(combat: CombatState): CombatState {

@@ -10,14 +10,18 @@ import {
   RotateCcw,
   RotateCw,
   Tent,
+  Users,
 } from 'lucide-react';
 import { zhTW } from '../i18n/zh-TW.ts';
+import { isFacingTarget } from '../engine/index.ts';
 import { FirstPersonViewport } from '../renderer/index.ts';
 import { useGameStore } from '../store/index.ts';
 import { CombatOverlay } from './combat/CombatOverlay.tsx';
 import { DialogBox } from './dialogs/DialogBox.tsx';
 import { Minimap } from './hud/Minimap.tsx';
 import { PartyBar } from './hud/PartyBar.tsx';
+import { HirelingModal } from './panels/HirelingModal.tsx';
+import { PartyCharacterModal } from './panels/PartyCharacterModal.tsx';
 import { QuestLogModal } from './panels/QuestLogModal.tsx';
 
 export function PlayView() {
@@ -26,13 +30,23 @@ export function PlayView() {
     save,
     combat,
     dialogQueue,
+    pendingTeleport,
     defeatedSpawnIds,
     systemMessage,
+    bumpEvent,
+    wizardEyeActive,
     move,
     turn,
     interact,
     restParty,
     dismissDialog,
+    resolvePendingTeleport,
+    toggleEquipItem,
+    useInventoryItem,
+    dropInventoryItem,
+    castOutOfCombatSpell,
+    recruitHireling,
+    dismissHireling,
     combatAttack,
     combatCastSpell,
     combatDefend,
@@ -41,9 +55,12 @@ export function PlayView() {
   } = useGameStore();
 
   const [showQuests, setShowQuests] = useState(false);
+  const [showHirelings, setShowHirelings] = useState(false);
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
 
   const currentMap =
     project.maps.find((m) => m.id === save.mapId) ?? project.maps[0];
+  const isInTown = currentMap.type === 'town';
 
   // 鍵盤操作（W/Q/S/E 移動轉向、A/D 平移、Space 互動）
   useEffect(() => {
@@ -101,7 +118,9 @@ export function PlayView() {
           map={currentMap}
           position={save.position}
           monsters={project.database.monsters}
+          events={project.events}
           defeatedSpawnIds={defeatedSpawnIds}
+          bumpEvent={bumpEvent}
         />
 
         {systemMessage && !combat && dialogQueue.length === 0 && (
@@ -116,18 +135,54 @@ export function PlayView() {
           />
         )}
 
-        {combat && (
-          <CombatOverlay
-            combat={combat}
-            party={save.party}
-            database={project.database}
-            onAttack={combatAttack}
-            onCastSpell={combatCastSpell}
-            onDefend={combatDefend}
-            onRetreat={combatRetreat}
-            onCloseResult={closeCombatResult}
-          />
+        {dialogQueue.length === 0 && pendingTeleport && (
+          <div className="dialog-overlay">
+            <div className="dialog-box">
+              <div style={{ fontWeight: 700, color: '#d4af37', marginBottom: 6 }}>
+                傳送確認
+              </div>
+              <div style={{ fontSize: 14, lineHeight: 1.6, marginBottom: 12 }}>
+                {pendingTeleport.confirmText}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => resolvePendingTeleport(false)}
+                >
+                  否（留下）
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => resolvePendingTeleport(true)}
+                >
+                  是（傳送）
+                </button>
+              </div>
+            </div>
+          </div>
         )}
+
+        {combat && (() => {
+          const activeSpawn = currentMap.spawns.find((s) => s.id === combat.spawnId);
+          const facingEnemy = activeSpawn
+            ? isFacingTarget(save.position, activeSpawn.position)
+            : true;
+          return (
+            <CombatOverlay
+              combat={combat}
+              party={save.party}
+              database={project.database}
+              facingEnemy={facingEnemy}
+              onAttack={combatAttack}
+              onCastSpell={combatCastSpell}
+              onDefend={combatDefend}
+              onRetreat={combatRetreat}
+              onCloseResult={closeCombatResult}
+            />
+          );
+        })()}
       </div>
 
       {/* 右側資訊與導航欄 */}
@@ -145,6 +200,8 @@ export function PlayView() {
             map={currentMap}
             position={save.position}
             exploredCoords={save.exploredTiles[currentMap.id] ?? []}
+            wizardEyeActive={wizardEyeActive}
+            defeatedSpawnIds={defeatedSpawnIds}
           />
         </div>
 
@@ -184,9 +241,9 @@ export function PlayView() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
           <button type="button" className="btn btn-primary" onClick={interact}>
-            <Hand size={14} /> {zhTW.hud.interact}（空白鍵）
+            <Hand size={14} /> 互動 (空白)
           </button>
           <button type="button" className="btn" onClick={restParty}>
             <Tent size={14} /> {zhTW.hud.rest}
@@ -198,6 +255,15 @@ export function PlayView() {
           >
             <BookOpen size={14} /> {zhTW.hud.questLog}
           </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!isInTown}
+            title={isInTown ? '開啟冒險者酒館' : '只能在城鎮地圖招募傭兵'}
+            onClick={() => setShowHirelings(true)}
+          >
+            <Users size={14} /> 冒險者酒館
+          </button>
         </div>
       </aside>
 
@@ -206,6 +272,9 @@ export function PlayView() {
         party={save.party}
         classes={project.database.classes}
         activeMemberId={activeMemberId}
+        canRecruit={isInTown}
+        onSelectMember={(id) => setSelectedMemberId(id)}
+        onOpenTavern={() => setShowHirelings(true)}
       />
 
       {showQuests && (
@@ -215,6 +284,34 @@ export function PlayView() {
           onClose={() => setShowQuests(false)}
         />
       )}
+
+      {showHirelings && (
+        <HirelingModal
+          database={project.database}
+          save={save}
+          isInTown={isInTown}
+          onRecruit={recruitHireling}
+          onClose={() => setShowHirelings(false)}
+        />
+      )}
+
+      {selectedMemberId && (() => {
+        const member = save.party.find((m) => m.id === selectedMemberId);
+        if (!member) return null;
+        return (
+          <PartyCharacterModal
+            member={member}
+            database={project.database}
+            save={save}
+            onToggleEquip={toggleEquipItem}
+            onUseItem={useInventoryItem}
+            onDropItem={dropInventoryItem}
+            onCastSpell={castOutOfCombatSpell}
+            onDismissHireling={dismissHireling}
+            onClose={() => setSelectedMemberId(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

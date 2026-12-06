@@ -51,10 +51,19 @@ export function checkConditions(
   return mode === 'all' ? conditions.every(evalOne) : conditions.some(evalOne);
 }
 
+export interface PendingTeleport {
+  mapId: string;
+  x: number;
+  y: number;
+  facing?: Facing;
+  confirmText: string;
+}
+
 export interface EventExecutionEffect {
   dialogQueue: Array<{ speaker?: string; text: string }>;
   combatRequest?: { monsterIds: string[]; initialDistance: number };
   openEdges: Array<{ mapId: string; x: number; y: number; edge: Facing }>;
+  pendingTeleport?: PendingTeleport;
   nextSave: SaveState;
 }
 
@@ -76,6 +85,7 @@ export function executeEventActions(
   const dialogQueue: Array<{ speaker?: string; text: string }> = [];
   const openEdges: Array<{ mapId: string; x: number; y: number; edge: Facing }> = [];
   let combatRequest: { monsterIds: string[]; initialDistance: number } | undefined;
+  let pendingTeleport: PendingTeleport | undefined;
 
   for (const action of actions) {
     switch (action.type) {
@@ -106,12 +116,22 @@ export function executeEventActions(
         nextSave.gold = Math.max(0, nextSave.gold + action.amount);
         break;
       case 'teleport':
-        nextSave.mapId = action.mapId;
-        nextSave.position = {
-          x: action.x,
-          y: action.y,
-          facing: action.facing ?? nextSave.position.facing,
-        };
+        if (action.confirmText && action.confirmText.trim().length > 0) {
+          pendingTeleport = {
+            mapId: action.mapId,
+            x: action.x,
+            y: action.y,
+            facing: action.facing,
+            confirmText: action.confirmText.trim(),
+          };
+        } else {
+          nextSave.mapId = action.mapId;
+          nextSave.position = {
+            x: action.x,
+            y: action.y,
+            facing: action.facing ?? nextSave.position.facing,
+          };
+        }
         break;
       case 'open_edge':
         openEdges.push({
@@ -132,5 +152,5 @@ export function executeEventActions(
     }
   }
 
-  return { dialogQueue, combatRequest, openEdges, nextSave };
+  return { dialogQueue, combatRequest, openEdges, pendingTeleport, nextSave };
 }

@@ -128,6 +128,29 @@ const BUILTIN_GENERATORS: Record<string, PixelDrawFn> = {
     ctx.fillStyle = '#8b5a2b';
     ctx.fillRect(6, 10, 2, 12);
   },
+  npc_elder: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 長袍
+    ctx.fillStyle = '#3b4f7a';
+    ctx.fillRect(9, 14, 14, 15);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(15, 14, 2, 15);
+    // 頭與白鬍鬚
+    ctx.fillStyle = '#f2c6a0';
+    ctx.fillRect(11, 6, 10, 8);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(10, 4, 12, 3); // 白髮
+    ctx.fillRect(12, 12, 8, 6); // 長白鬍
+    // 眼睛
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(13, 9, 2, 2);
+    ctx.fillRect(17, 9, 2, 2);
+    // 木杖
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fillRect(24, 8, 2, 21);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(23, 6, 4, 3);
+  },
   portrait_knight: (ctx, s) => {
     ctx.fillStyle = '#253247';
     ctx.fillRect(0, 0, s, s);

@@ -4,6 +4,8 @@ interface MinimapProps {
   map: MapData;
   position: { x: number; y: number; facing: Facing };
   exploredCoords: string[];
+  wizardEyeActive?: boolean;
+  defeatedSpawnIds?: string[];
 }
 
 const FACING_ROTATION: Record<Facing, number> = {
@@ -13,7 +15,13 @@ const FACING_ROTATION: Record<Facing, number> = {
   W: 270,
 };
 
-export function Minimap({ map, position, exploredCoords }: MinimapProps) {
+export function Minimap({
+  map,
+  position,
+  exploredCoords,
+  wizardEyeActive = false,
+  defeatedSpawnIds = [],
+}: MinimapProps) {
   const exploredSet = new Set(exploredCoords);
   const cellSize = Math.floor(224 / Math.max(map.width, map.height));
 
@@ -34,9 +42,19 @@ export function Minimap({ map, position, exploredCoords }: MinimapProps) {
         row.map((tile, x) => {
           const isPlayer = position.x === x && position.y === y;
           const isExplored = exploredSet.has(`${x},${y}`);
+          const dist = Math.abs(position.x - x) + Math.abs(position.y - y);
+          const hasMonster =
+            wizardEyeActive &&
+            dist <= 6 &&
+            map.spawns.some(
+              (s) =>
+                !defeatedSpawnIds.includes(s.id) &&
+                s.position.x === x &&
+                s.position.y === y,
+            );
 
           let bg = '#090b0f';
-          if (isExplored) {
+          if (isExplored || (wizardEyeActive && dist <= 4)) {
             bg = tile.floorType === 'grass' ? '#244721' : '#3d424d';
           }
 
@@ -49,19 +67,19 @@ export function Minimap({ map, position, exploredCoords }: MinimapProps) {
                 background: bg,
                 borderTop:
                   isExplored && tile.edges.N !== 'none'
-                    ? `1px solid ${tile.edges.N === 'door' ? '#d4af37' : '#8a94a6'}`
+                    ? `1px solid ${tile.edges.N === 'door' ? '#d4af37' : tile.edges.N === 'secret_door' && wizardEyeActive ? '#c084fc' : '#8a94a6'}`
                     : 'none',
                 borderRight:
                   isExplored && tile.edges.E !== 'none'
-                    ? `1px solid ${tile.edges.E === 'door' ? '#d4af37' : '#8a94a6'}`
+                    ? `1px solid ${tile.edges.E === 'door' ? '#d4af37' : tile.edges.E === 'secret_door' && wizardEyeActive ? '#c084fc' : '#8a94a6'}`
                     : 'none',
                 borderBottom:
                   isExplored && tile.edges.S !== 'none'
-                    ? `1px solid ${tile.edges.S === 'door' ? '#d4af37' : '#8a94a6'}`
+                    ? `1px solid ${tile.edges.S === 'door' ? '#d4af37' : tile.edges.S === 'secret_door' && wizardEyeActive ? '#c084fc' : '#8a94a6'}`
                     : 'none',
                 borderLeft:
                   isExplored && tile.edges.W !== 'none'
-                    ? `1px solid ${tile.edges.W === 'door' ? '#d4af37' : '#8a94a6'}`
+                    ? `1px solid ${tile.edges.W === 'door' ? '#d4af37' : tile.edges.W === 'secret_door' && wizardEyeActive ? '#c084fc' : '#8a94a6'}`
                     : 'none',
                 display: 'flex',
                 alignItems: 'center',
@@ -90,6 +108,8 @@ export function Minimap({ map, position, exploredCoords }: MinimapProps) {
                     fill="none"
                   />
                 </svg>
+              ) : hasMonster ? (
+                <span style={{ color: '#ef4444', fontSize: 9 }}>●</span>
               ) : null}
             </div>
           );

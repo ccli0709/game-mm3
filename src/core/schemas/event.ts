@@ -65,6 +65,7 @@ export const ActionSchema = z.discriminatedUnion('type', [
     x: z.number().int().min(0),
     y: z.number().int().min(0),
     facing: FacingSchema.optional(),
+    confirmText: z.string().optional(),
   }),
   z.object({
     type: z.literal('open_edge'),
@@ -92,6 +93,7 @@ export const EventDataSchema = z.object({
   x: z.number().int().min(0),
   y: z.number().int().min(0),
   facing: FacingSchema.optional(),
+  spriteAssetId: z.string().optional(),
   trigger: TriggerTypeSchema,
   repeatable: z.boolean().default(false),
   conditionMode: z.enum(['all', 'any']).default('all'),

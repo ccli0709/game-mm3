@@ -1,17 +1,26 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import type { Facing, MapData, MonsterDef } from '../core/index.ts';
+import type { EventData, Facing, MapData, MonsterDef } from '../core/index.ts';
 import { assetResolver } from '../assets/index.ts';
 
 interface FirstPersonViewportProps {
   map: MapData;
   position: { x: number; y: number; facing: Facing };
   monsters: MonsterDef[];
+  events: EventData[];
   defeatedSpawnIds: string[];
+  bumpEvent?: { id: number; dir: Facing } | null;
 }
 
 const TILE_SIZE = 2;
 const WALL_HEIGHT = 2;
+
+const BUMP_DELTA: Record<Facing, { dx: number; dz: number }> = {
+  N: { dx: 0, dz: -1 },
+  S: { dx: 0, dz: 1 },
+  E: { dx: 1, dz: 0 },
+  W: { dx: -1, dz: 0 },
+};
 
 const FACING_YAW: Record<Facing, number> = {
   N: 0,
@@ -32,11 +41,16 @@ export function FirstPersonViewport({
   map,
   position,
   monsters,
+  events,
   defeatedSpawnIds,
+  bumpEvent,
 }: FirstPersonViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const targetPosRef = useRef(new THREE.Vector3());
+  const basePosRef = useRef(new THREE.Vector3());
   const targetYawRef = useRef(0);
+  const bumpProgressRef = useRef(0);
+  const bumpDirRef = useRef<{ dx: number; dz: number }>({ dx: 0, dz: 0 });
   const billboardsRef = useRef<THREE.Sprite[]>([]);
 
   // 更新目標攝影機位置與朝向
@@ -48,6 +62,13 @@ export function FirstPersonViewport({
     );
     targetYawRef.current = FACING_YAW[position.facing];
   }, [position.x, position.y, position.facing]);
+
+  // 觸發撞牆彈回動畫
+  useEffect(() => {
+    if (!bumpEvent) return;
+    bumpDirRef.current = BUMP_DELTA[bumpEvent.dir];
+    bumpProgressRef.current = 1.0;
+  }, [bumpEvent]);
 
   // 初始化 Three.js 場景並根據地圖重建幾何體
   useEffect(() => {
@@ -65,6 +86,7 @@ export function FirstPersonViewport({
       0.1,
       40,
     );
+    basePosRef.current.copy(targetPosRef.current);
     camera.position.copy(targetPosRef.current);
     camera.rotation.order = 'YXZ';
     camera.rotation.y = targetYawRef.current;
@@ -163,20 +185,53 @@ export function FirstPersonViewport({
       billboardsRef.current.push(sprite);
     }
 
-    // Resize 處理
+    // 事件 / NPC Billboard Sprites
+    for (const evt of events) {
+      if (evt.mapId !== map.id || !evt.spriteAssetId) continue;
+      const tex = assetResolver.getThreeTexture(evt.spriteAssetId);
+      const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      createdMaterials.push(spriteMat);
+
+      const sprite = new THREE.Sprite(spriteMat);
+      sprite.position.set(evt.x * TILE_SIZE, 0.85, evt.y * TILE_SIZE);
+      sprite.scale.set(1.4, 1.4, 1);
+      scene.add(sprite);
+      billboardsRef.current.push(sprite);
+    }
+
+    // Resize 處理（含 ResizeObserver 確保容器尺寸變化時即時更新）
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / Math.max(1, container.clientHeight);
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
+    const resizeObserver = new ResizeObserver(onResize);
+    resizeObserver.observe(container);
+    onResize();
 
     // 渲染迴圈
     let rafId = 0;
     const animate = () => {
       rafId = requestAnimationFrame(animate);
-      camera.position.lerp(targetPosRef.current, 0.22);
+      basePosRef.current.lerp(targetPosRef.current, 0.22);
+      camera.position.copy(basePosRef.current);
+
+      if (bumpProgressRef.current > 0) {
+        bumpProgressRef.current = Math.max(0, bumpProgressRef.current - 0.11);
+        const lunge = Math.sin(bumpProgressRef.current * Math.PI) * 0.42;
+        camera.position.x += bumpDirRef.current.dx * lunge;
+        camera.position.z += bumpDirRef.current.dz * lunge;
+        camera.rotation.z =
+          Math.sin(bumpProgressRef.current * Math.PI * 2) * 0.025;
+      } else {
+        camera.rotation.z = 0;
+      }
+
       camera.rotation.y = lerpAngle(camera.rotation.y, targetYawRef.current, 0.25);
       pointLight.position.copy(camera.position);
       renderer.render(scene, camera);
@@ -186,17 +241,18 @@ export function FirstPersonViewport({
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
+      resizeObserver.disconnect();
       floorGeo.dispose();
       wallGeo.dispose();
       createdMaterials.forEach((m) => m.dispose());
       renderer.dispose();
     };
-  }, [map, monsters, defeatedSpawnIds]);
+  }, [map, monsters, events, defeatedSpawnIds]);
 
   return (
     <div
       ref={containerRef}
-      className="w-full h-full bg-black rounded-lg overflow-hidden border-2 border-amber-800/60"
+      style={{ width: '100%', height: '100%', background: '#000' }}
     />
   );
 }

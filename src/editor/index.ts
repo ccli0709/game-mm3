@@ -1,1 +1,2 @@
-export * from './EditorPlaceholder.tsx';
+export * from './layout/EditorView.tsx';
+export * from './linter/contentLinter.ts';

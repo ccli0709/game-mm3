@@ -1,143 +1,9 @@
 import type { ProjectData, SaveState } from '../core/index.ts';
-import { starterDatabase } from './database/starterDatabase.ts';
-import {
-  createStarterDungeonMap,
-  createStarterTownMap,
-} from './maps/starterMaps.ts';
+import starterProjectJson from './starterProject.json';
 
-/** 預設範例專案資料（繁體中文） */
+/** 預設範例專案資料（從 src/data/starterProject.json 載入並深拷貝） */
 export function createStarterProject(): ProjectData {
-  return {
-    meta: {
-      version: '1.0.0',
-      title: '湧泉鎮的試煉',
-      author: '系統預設範本',
-      startMapId: 'town_fountain',
-      startPosition: { x: 7, y: 12, facing: 'N' },
-      rules: {
-        requireFoodOnRest: true,
-        enableDurability: false,
-      },
-    },
-    database: starterDatabase,
-    maps: [createStarterTownMap(), createStarterDungeonMap()],
-    events: [
-      {
-        id: 'evt_town_elder',
-        name: '鎮長委託',
-        mapId: 'town_fountain',
-        x: 7,
-        y: 10,
-        trigger: 'on_step',
-        repeatable: false,
-        conditionMode: 'all',
-        conditions: [],
-        actions: [
-          {
-            type: 'show_dialog',
-            speaker: '湧泉鎮長老',
-            text: '歡迎來到湧泉鎮！鎮外北方出現了古老地窖的入口，拿著這把銅鑰匙去調查吧。東邊樹林裡還有哥布林在遊蕩，小心遠距箭矢！',
-          },
-          { type: 'give_item', itemId: 'crypt_key' },
-          { type: 'set_flag', flagKey: 'quest_crypt_started', value: true },
-        ],
-      },
-      {
-        id: 'evt_enter_crypt',
-        name: '進入古老地窖',
-        mapId: 'town_fountain',
-        x: 7,
-        y: 0,
-        facing: 'N',
-        trigger: 'on_interact',
-        repeatable: true,
-        conditionMode: 'all',
-        conditions: [],
-        actions: [
-          {
-            type: 'teleport',
-            mapId: 'dungeon_crypt',
-            x: 7,
-            y: 14,
-            facing: 'N',
-          },
-        ],
-      },
-      {
-        id: 'evt_exit_crypt',
-        name: '返回湧泉鎮',
-        mapId: 'dungeon_crypt',
-        x: 7,
-        y: 15,
-        facing: 'S',
-        trigger: 'on_interact',
-        repeatable: true,
-        conditionMode: 'all',
-        conditions: [],
-        actions: [
-          {
-            type: 'teleport',
-            mapId: 'town_fountain',
-            x: 7,
-            y: 1,
-            facing: 'S',
-          },
-        ],
-      },
-      {
-        id: 'evt_unlock_crypt_gate',
-        name: '開啟地窖內門',
-        mapId: 'dungeon_crypt',
-        x: 8,
-        y: 7,
-        facing: 'N',
-        trigger: 'on_interact',
-        repeatable: false,
-        conditionMode: 'all',
-        conditions: [{ type: 'has_item', itemId: 'crypt_key' }],
-        actions: [
-          {
-            type: 'show_dialog',
-            speaker: '系統',
-            text: '你使用了「古老地窖鑰匙」，沉重的鐵門緩緩打開了。',
-          },
-          {
-            type: 'open_edge',
-            mapId: 'dungeon_crypt',
-            x: 8,
-            y: 7,
-            edge: 'N',
-          },
-          { type: 'set_flag', flagKey: 'crypt_gate_opened', value: true },
-        ],
-      },
-    ],
-    quests: [
-      {
-        id: 'quest_main_crypt',
-        title: '古老地窖之謎',
-        category: 'main',
-        summary: '接受湧泉鎮長老的委託，探索北方地窖並解開深處的秘密。',
-        stages: [
-          {
-            index: 0,
-            description: '在湧泉鎮北方取得地窖鑰匙並前往入口。',
-            requiredFlagKey: 'quest_crypt_started',
-            requiredFlagValue: true,
-          },
-          {
-            index: 1,
-            description: '使用鑰匙開啟地窖深處的鐵門。',
-            requiredFlagKey: 'crypt_gate_opened',
-            requiredFlagValue: true,
-          },
-        ],
-      },
-    ],
-    assets: {
-      customTextures: [],
-    },
-  };
+  return structuredClone(starterProjectJson as ProjectData);
 }
 
 /** 建立預設 4 人初始隊伍存檔 */
@@ -263,7 +129,7 @@ export function createStarterSaveState(project: ProjectData): SaveState {
         },
         status: 'normal',
         skillIds: [],
-        spellIds: ['magic_arrow', 'fireball'],
+        spellIds: ['magic_arrow', 'fireball', 'wizard_eye', 'lloyds_beacon'],
         inventory: [
           { itemId: 'oak_staff', equipped: true },
           { itemId: 'healing_potion', equipped: false },

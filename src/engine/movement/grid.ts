@@ -127,3 +127,24 @@ export function computeExploredTiles(
   }
   return Array.from(set);
 }
+
+/** 判斷目前朝向是否面向目標座標（同格永遠回傳 true；遠距時目標須位於前方視野半平面內） */
+export function isFacingTarget(
+  from: { x: number; y: number; facing: Facing },
+  target: { x: number; y: number },
+): boolean {
+  const dx = target.x - from.x;
+  const dy = target.y - from.y;
+  if (dx === 0 && dy === 0) return true;
+
+  switch (from.facing) {
+    case 'N':
+      return dy < 0;
+    case 'S':
+      return dy > 0;
+    case 'E':
+      return dx > 0;
+    case 'W':
+      return dx < 0;
+  }
+}
