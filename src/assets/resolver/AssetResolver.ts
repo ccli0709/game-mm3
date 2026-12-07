@@ -355,6 +355,18 @@ const BUILTIN_GENERATORS: Record<string, PixelDrawFn> = {
     ctx.fillStyle = '#facc15';
     ctx.fillRect(14, 5, 4, 4);
   },
+  monster_ghost: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    ctx.fillStyle = 'rgba(165, 243, 252, 0.8)';
+    ctx.fillRect(9, 5, 14, 18);
+    ctx.fillRect(7, 13, 18, 13);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(12, 10, 2, 3);
+    ctx.fillRect(18, 10, 2, 3);
+    ctx.fillStyle = 'rgba(103, 232, 249, 0.45)';
+    ctx.fillRect(9, 25, 4, 4);
+    ctx.fillRect(19, 25, 4, 4);
+  },
   portrait_knight: (ctx, s) => {
     ctx.fillStyle = '#253247';
     ctx.fillRect(0, 0, s, s);
@@ -479,6 +491,7 @@ export const BUILTIN_ASSET_CATALOG: BuiltinAssetEntry[] = [
   { id: 'building_inn', name: '設施 - 旅館', category: 'monster' },
   { id: 'monster_goblin', name: '怪物 - 哥布林斥候', category: 'monster' },
   { id: 'monster_skeleton', name: '怪物 - 地窖骷髏兵', category: 'monster' },
+  { id: 'monster_ghost', name: '怪物 - 地窖幽靈', category: 'monster' },
   { id: 'wall_stone', name: '牆面 - 地下城石牆', category: 'wall' },
   { id: 'wall_town', name: '牆面 - 城鎮木屋牆', category: 'wall' },
   { id: 'wall_door', name: '牆面 - 木門', category: 'wall' },

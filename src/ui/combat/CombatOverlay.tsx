@@ -242,6 +242,11 @@ export function CombatOverlay({
               <div style={{ fontWeight: 700, fontSize: 13, marginTop: 4 }}>
                 {enemy.name}
               </div>
+              {enemy.physicalImmune && (
+                <div style={{ fontSize: 10, color: '#38bdf8' }}>
+                  [物理免疫]
+                </div>
+              )}
               <div style={{ fontSize: 11, color: '#9aa3b2' }}>
                 HP {enemy.hp}/{enemy.maxHp}
               </div>

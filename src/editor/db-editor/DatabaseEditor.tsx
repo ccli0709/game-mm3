@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type {
+  ElementType,
   ItemDef,
   MonsterDef,
   ProjectData,
   SpellDef,
+  StatusCondition,
 } from '../../core/index.ts';
 import { AssetUploadPanel } from './AssetUploadPanel.tsx';
 
@@ -280,6 +282,88 @@ export function DatabaseEditor({
                   }
                 />
                 可在遠距階段發動遠程攻擊
+              </label>
+
+              <label style={{ display: 'flex', gap: 8, fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(selectedMonster.physicalImmune)}
+                  onChange={(e) =>
+                    onUpdateProject((prev) => ({
+                      ...prev,
+                      database: {
+                        ...prev.database,
+                        monsters: prev.database.monsters.map((m) =>
+                          m.id === selectedMonster.id
+                            ? { ...m, physicalImmune: e.target.checked }
+                            : m,
+                        ),
+                      },
+                    }))
+                  }
+                />
+                物理免疫（如幽靈系，僅能用法術傷害）
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+                <span style={{ color: '#9aa3b2' }}>攻擊附加異常狀態</span>
+                <select
+                  value={selectedMonster.inflictStatus ?? 'normal'}
+                  onChange={(e) => {
+                    const val = e.target.value as StatusCondition;
+                    onUpdateProject((prev) => ({
+                      ...prev,
+                      database: {
+                        ...prev.database,
+                        monsters: prev.database.monsters.map((m) =>
+                          m.id === selectedMonster.id
+                            ? {
+                                ...m,
+                                inflictStatus: val === 'normal' ? undefined : val,
+                              }
+                            : m,
+                        ),
+                      },
+                    }));
+                  }}
+                  style={{ background: '#0d0f14', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, padding: '6px 8px' }}
+                >
+                  <option value="normal">無</option>
+                  <option value="poisoned">中毒</option>
+                  <option value="diseased">生病</option>
+                  <option value="insane">發瘋</option>
+                  <option value="asleep">睡眠</option>
+                  <option value="paralyzed">麻痺</option>
+                  <option value="stoned">石化</option>
+                </select>
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+                <span style={{ color: '#9aa3b2' }}>攻擊元素屬性</span>
+                <select
+                  value={selectedMonster.attackElement ?? 'physical'}
+                  onChange={(e) =>
+                    onUpdateProject((prev) => ({
+                      ...prev,
+                      database: {
+                        ...prev.database,
+                        monsters: prev.database.monsters.map((m) =>
+                          m.id === selectedMonster.id
+                            ? { ...m, attackElement: e.target.value as ElementType }
+                            : m,
+                        ),
+                      },
+                    }))
+                  }
+                  style={{ background: '#0d0f14', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, padding: '6px 8px' }}
+                >
+                  <option value="physical">物理</option>
+                  <option value="fire">火</option>
+                  <option value="electric">電</option>
+                  <option value="cold">冷</option>
+                  <option value="acid">酸毒</option>
+                  <option value="magic">魔法</option>
+                </select>
               </label>
             </div>
           )}

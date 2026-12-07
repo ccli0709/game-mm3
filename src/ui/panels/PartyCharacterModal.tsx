@@ -119,6 +119,22 @@ export function PartyCharacterModal({
 
             <div className="panel-box" style={{ fontSize: 12 }}>
               <div className="panel-title">
+                <span>元素抗力</span>
+                <span style={{ color: member.status === 'normal' ? '#4ade80' : '#f87171' }}>
+                  {zhTW.status[member.status]}
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+                <span>火：{member.resistances?.fire ?? 0}%</span>
+                <span>電：{member.resistances?.electric ?? 0}%</span>
+                <span>冷：{member.resistances?.cold ?? 0}%</span>
+                <span>酸毒：{member.resistances?.acid ?? 0}%</span>
+                <span>魔法：{member.resistances?.magic ?? 0}%</span>
+              </div>
+            </div>
+
+            <div className="panel-box" style={{ fontSize: 12 }}>
+              <div className="panel-title">
                 <span>次要技能</span>
               </div>
               {learnedSkills.length === 0 ? (

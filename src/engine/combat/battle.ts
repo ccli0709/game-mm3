@@ -2,10 +2,13 @@ import {
   calculatePhysicalDamage,
   rollInitiative,
   type Database,
+  type ElementType,
   type MonsterDef,
   type PartyMember,
   type SpellDef,
+  type StatusCondition,
 } from '../../core/index.ts';
+import { zhTW } from '../../i18n/zh-TW.ts';
 
 export interface CombatEnemy {
   instanceId: string;
@@ -23,6 +26,10 @@ export interface CombatEnemy {
   xpReward: number;
   goldReward: number;
   gemsReward: number;
+  physicalImmune: boolean;
+  inflictStatus?: StatusCondition;
+  inflictChance: number;
+  attackElement: ElementType;
 }
 
 export interface TurnActor {
@@ -115,7 +122,25 @@ function toCombatEnemy(def: MonsterDef, idx: number): CombatEnemy {
     xpReward: def.xpReward,
     goldReward: def.goldReward,
     gemsReward: def.gemsReward ?? 0,
+    physicalImmune: def.physicalImmune ?? false,
+    inflictStatus: def.inflictStatus,
+    inflictChance: def.inflictChance ?? 0.35,
+    attackElement: def.attackElement ?? 'physical',
   };
+}
+
+const INCAPACITATED_STATUSES: readonly StatusCondition[] = [
+  'asleep',
+  'paralyzed',
+  'stoned',
+  'unconscious',
+  'dead',
+];
+
+export function canMemberAct(member: PartyMember): boolean {
+  return (
+    member.hp.current > 0 && !INCAPACITATED_STATUSES.includes(member.status)
+  );
 }
 
 export function buildTurnQueue(
@@ -124,7 +149,7 @@ export function buildTurnQueue(
 ): TurnActor[] {
   const actors: TurnActor[] = [];
   for (const member of party) {
-    if (member.hp.current > 0 && member.status !== 'dead') {
+    if (canMemberAct(member)) {
       actors.push({
         kind: 'party',
         id: member.id,
@@ -177,6 +202,20 @@ export function performPartyAttack(
     return {
       ...combat,
       logs: [...combat.logs, `${member.name} 沒有裝備遠距武器！`],
+    };
+  }
+
+  if (enemy.physicalImmune) {
+    return {
+      ...combat,
+      logs: [
+        ...combat.logs,
+        `${member.name} 的物理攻擊對物理免疫的 ${enemy.name} 無效！（請改用法術攻擊）`,
+      ],
+      recentFx: [
+        ...combat.recentFx.slice(-5),
+        nextFx('party', member.id, mode),
+      ],
     };
   }
 
@@ -251,16 +290,25 @@ export function performPartySpell(
     const lowestAlly = [...nextParty]
       .filter((m) => m.hp.current > 0)
       .sort((a, b) => a.hp.current / a.hp.max - b.hp.current / b.hp.max)[0];
+    const afflictedAlly = nextParty.find(
+      (m) => m.hp.current > 0 && m.status !== 'normal',
+    );
+    const chosenId = spell.curesStatus
+      ? (afflictedAlly?.id ?? lowestAlly?.id)
+      : lowestAlly?.id;
     nextParty = nextParty.map((m) => {
       const shouldHeal =
-        spell.target === 'all_allies' || m.id === lowestAlly?.id;
+        spell.target === 'all_allies' || m.id === chosenId;
       if (!shouldHeal || m.hp.current <= 0) return m;
       return {
         ...m,
         hp: { ...m.hp, current: Math.min(m.hp.max, m.hp.current + healAmount) },
+        status: spell.curesStatus ? ('normal' as const) : m.status,
       };
     });
-    logs.push(`${caster.name} 施放「${spell.name}」恢復了生命值！`);
+    logs.push(
+      `${caster.name} 施放「${spell.name}」${spell.curesStatus ? '淨化了異常狀態並' : ''}恢復了生命值！`,
+    );
   }
 
   return {
@@ -308,24 +356,50 @@ export function performEnemyTurn(
   const isDefending = combat.defendingPartyIds.includes(target.id);
 
   const rawDmg = combat.distance >= 2 ? enemy.rangedDamage : enemy.meleeDamage;
-  const dmg = Math.max(1, isDefending ? Math.floor(rawDmg / 2) : rawDmg);
+  const resistPct =
+    enemy.attackElement !== 'physical'
+      ? (target.resistances?.[enemy.attackElement] ?? 0)
+      : 0;
+  const afterResist = Math.max(1, Math.floor(rawDmg * (1 - resistPct / 100)));
+  const dmg = Math.max(
+    1,
+    isDefending ? Math.floor(afterResist / 2) : afterResist,
+  );
   const nextHp = Math.max(0, target.hp.current - dmg);
+
+  let inflicted: StatusCondition | null = null;
+  if (
+    nextHp > 0 &&
+    enemy.inflictStatus &&
+    enemy.inflictStatus !== 'normal' &&
+    Math.random() < enemy.inflictChance
+  ) {
+    inflicted = enemy.inflictStatus;
+  }
 
   const nextParty = party.map((m) =>
     m.id === target.id
       ? {
           ...m,
           hp: { ...m.hp, current: nextHp },
-          status: nextHp === 0 ? ('unconscious' as const) : m.status,
+          status:
+            nextHp === 0
+              ? ('unconscious' as const)
+              : (inflicted ?? m.status),
         }
       : m,
   );
 
   const attackType: CombatAttackType = combat.distance >= 2 ? 'ranged' : 'melee';
   const attackMode = combat.distance >= 2 ? '遠距射擊' : '猛擊';
+  const statusNote = inflicted
+    ? `，${target.name} 陷入了「${zhTW.status[inflicted]}」狀態！`
+    : nextHp === 0
+      ? '（倒下！）'
+      : '。';
   const nextLogs = [
     ...combat.logs,
-    `${enemy.name} ${attackMode} ${target.name}，造成 ${dmg} 點傷害${nextHp === 0 ? '（倒下！）' : '。'}`,
+    `${enemy.name} ${attackMode} ${target.name}，造成 ${dmg} 點傷害${statusNote}`,
   ];
 
   const allDead = nextParty.every((m) => m.hp.current <= 0);
@@ -357,7 +431,7 @@ export function advanceTurn(
     const actor = combat.turnQueue[nextIdx];
     const alive =
       actor.kind === 'party'
-        ? party.some((m) => m.id === actor.id && m.hp.current > 0)
+        ? party.some((m) => m.id === actor.id && canMemberAct(m))
         : combat.enemies.some((e) => e.instanceId === actor.id && e.hp > 0);
     if (alive) {
       return { ...combat, currentTurnIndex: nextIdx };

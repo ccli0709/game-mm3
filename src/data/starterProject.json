@@ -169,6 +169,19 @@
         "rangeRequired": false
       },
       {
+        "id": "cure_status",
+        "name": "淨化術",
+        "description": "恢復單一隊友生命並解除中毒、生病、麻痺、石化等異常狀態。",
+        "school": "divine",
+        "level": 2,
+        "spCost": 5,
+        "target": "single_ally",
+        "effectType": "heal",
+        "power": 10,
+        "rangeRequired": false,
+        "curesStatus": true
+      },
+      {
         "id": "wizard_eye",
         "name": "巫師之眼",
         "description": "在小地圖上透視周圍的怪物生成點與隱藏暗門。",
@@ -292,6 +305,29 @@
         "gemsReward": 5,
         "dropItemIds": [
           "iron_sword"
+        ]
+      },
+      {
+        "id": "ghost_wisp",
+        "name": "地窖幽靈",
+        "description": "無實體的怨靈，免疫一切物理攻擊，僅能以法術擊敗。",
+        "spriteAssetId": "monster_ghost",
+        "maxHp": 26,
+        "armorClass": 4,
+        "speed": 14,
+        "meleeDamage": 8,
+        "rangedDamage": 7,
+        "canRangedAttack": true,
+        "moveSpeedPerTurn": 1,
+        "xpReward": 55,
+        "goldReward": 15,
+        "gemsReward": 8,
+        "physicalImmune": true,
+        "inflictStatus": "paralyzed",
+        "inflictChance": 0.3,
+        "attackElement": "magic",
+        "dropItemIds": [
+          "healing_potion"
         ]
       }
     ],

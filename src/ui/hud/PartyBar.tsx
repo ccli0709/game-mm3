@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ClassDef, PartyMember } from '../../core/index.ts';
 import type { CombatActionFx, CombatAttackType } from '../../engine/index.ts';
 import { assetResolver } from '../../assets/index.ts';
+import { zhTW } from '../../i18n/zh-TW.ts';
 
 interface PartyBarProps {
   party: PartyMember[];
@@ -173,8 +174,13 @@ export function PartyBar({
                 <span>{member.name}</span>
                 <span style={{ color: '#9aa3b2' }}>Lv.{member.level}</span>
               </div>
-              <div style={{ color: '#9aa3b2', fontSize: 10 }}>
-                {cls?.name ?? member.classId}
+              <div style={{ color: '#9aa3b2', fontSize: 10, display: 'flex', gap: 4 }}>
+                <span>{cls?.name ?? member.classId}</span>
+                {member.status !== 'normal' && (
+                  <span style={{ color: '#f87171', fontWeight: 700 }}>
+                    [{zhTW.status[member.status]}]
+                  </span>
+                )}
               </div>
               <div style={{ marginTop: 2 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>

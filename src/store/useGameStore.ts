@@ -1765,6 +1765,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         return {
           ...m,
           hp: { ...m.hp, current: Math.min(m.hp.max, m.hp.current + healAmount) },
+          status: spell.curesStatus ? ('normal' as const) : m.status,
         };
       });
       set({
