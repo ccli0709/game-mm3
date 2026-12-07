@@ -7,6 +7,7 @@ import type {
   CustomAssetMetaSchema,
   DatabaseSchema,
   EdgeTypeSchema,
+  ElementTypeSchema,
   EventDataSchema,
   FacingSchema,
   FloorTypeSchema,
@@ -35,6 +36,7 @@ export type Facing = z.infer<typeof FacingSchema>;
 export type Position = z.infer<typeof PositionSchema>;
 export type Stats = z.infer<typeof StatsSchema>;
 export type StatusCondition = z.infer<typeof StatusConditionSchema>;
+export type ElementType = z.infer<typeof ElementTypeSchema>;
 
 export type RaceDef = z.infer<typeof RaceDefSchema>;
 export type ClassDef = z.infer<typeof ClassDefSchema>;

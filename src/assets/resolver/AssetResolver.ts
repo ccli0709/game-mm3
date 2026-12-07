@@ -331,6 +331,30 @@ const BUILTIN_GENERATORS: Record<string, PixelDrawFn> = {
     ctx.fillRect(25, 8, 2, 16);
     ctx.fillRect(23, 18, 6, 2);
   },
+  building_bank: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 金庫與金幣袋
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(7, 8, 18, 20);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(9, 10, 14, 16);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(13, 14, 6, 6);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(15, 16, 2, 2);
+  },
+  building_inn: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 旅館床鋪與屋頂
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(6, 12, 20, 14);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(8, 14, 6, 4);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(14, 14, 10, 6);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(14, 5, 4, 4);
+  },
   portrait_knight: (ctx, s) => {
     ctx.fillStyle = '#253247';
     ctx.fillRect(0, 0, s, s);
@@ -451,6 +475,8 @@ export const BUILTIN_ASSET_CATALOG: BuiltinAssetEntry[] = [
   { id: 'building_guild', name: '設施 - 魔法公會', category: 'monster' },
   { id: 'building_trainer', name: '設施 - 導師學院', category: 'monster' },
   { id: 'building_tavern', name: '設施 - 冒險者酒館', category: 'monster' },
+  { id: 'building_bank', name: '設施 - 銀行', category: 'monster' },
+  { id: 'building_inn', name: '設施 - 旅館', category: 'monster' },
   { id: 'monster_goblin', name: '怪物 - 哥布林斥候', category: 'monster' },
   { id: 'monster_skeleton', name: '怪物 - 地窖骷髏兵', category: 'monster' },
   { id: 'wall_stone', name: '牆面 - 地下城石牆', category: 'wall' },

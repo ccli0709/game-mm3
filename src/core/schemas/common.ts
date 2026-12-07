@@ -30,8 +30,30 @@ export const ResourcePoolSchema = z.object({
 export const StatusConditionSchema = z.enum([
   'normal',
   'poisoned',
+  'diseased',
+  'insane',
   'asleep',
   'paralyzed',
+  'stoned',
   'unconscious',
   'dead',
 ]);
+
+/** 元素類型 */
+export const ElementTypeSchema = z.enum([
+  'physical',
+  'fire',
+  'electric',
+  'cold',
+  'acid',
+  'magic',
+]);
+
+/** 五系元素抗力（0 ~ 100%） */
+export const ResistancesSchema = z.object({
+  fire: z.number().int().min(0).max(100).default(0),
+  electric: z.number().int().min(0).max(100).default(0),
+  cold: z.number().int().min(0).max(100).default(0),
+  acid: z.number().int().min(0).max(100).default(0),
+  magic: z.number().int().min(0).max(100).default(0),
+});

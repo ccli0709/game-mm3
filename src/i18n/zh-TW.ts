@@ -27,8 +27,11 @@ export const zhTW = {
   status: {
     normal: '正常',
     poisoned: '中毒',
+    diseased: '生病',
+    insane: '發瘋',
     asleep: '睡眠',
     paralyzed: '麻痺',
+    stoned: '石化',
     unconscious: '昏迷',
     dead: '陣亡',
   },

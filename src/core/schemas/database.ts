@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { StatsSchema } from './common.ts';
+import {
+  ElementTypeSchema,
+  StatsSchema,
+  StatusConditionSchema,
+} from './common.ts';
 
 /** 魔法學派 */
 export const MagicSchoolSchema = z.enum(['arcane', 'divine', 'none']);
@@ -55,6 +59,8 @@ export const SpellDefSchema = z.object({
   effectType: z.enum(['damage', 'heal', 'buff', 'utility']),
   power: z.number().int().min(0).default(0),
   rangeRequired: z.boolean().default(true),
+  elementType: ElementTypeSchema.optional(),
+  curesStatus: z.boolean().optional(),
 });
 
 /** 道具類型 */
@@ -99,6 +105,11 @@ export const MonsterDefSchema = z.object({
   moveSpeedPerTurn: z.number().int().min(0).default(1),
   xpReward: z.number().int().min(0),
   goldReward: z.number().int().min(0),
+  gemsReward: z.number().int().min(0).optional(),
+  physicalImmune: z.boolean().optional(),
+  inflictStatus: StatusConditionSchema.optional(),
+  inflictChance: z.number().min(0).max(1).optional(),
+  attackElement: ElementTypeSchema.optional(),
   dropItemIds: z.array(z.string()).default([]),
 });
 
@@ -121,7 +132,16 @@ export const CharacterTemplateSchema = z.object({
 export const ShopDefSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  type: z.enum(['blacksmith', 'tavern', 'temple', 'guild', 'trainer', 'training']),
+  type: z.enum([
+    'blacksmith',
+    'tavern',
+    'temple',
+    'guild',
+    'trainer',
+    'training',
+    'bank',
+    'inn',
+  ]),
   itemIds: z.array(z.string()).default([]),
   spellIds: z.array(z.string()).default([]),
   skillIds: z.array(z.string()).default([]),

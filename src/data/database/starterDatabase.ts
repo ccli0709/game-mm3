@@ -233,6 +233,7 @@ export const starterDatabase: Database = {
       moveSpeedPerTurn: 1,
       xpReward: 25,
       goldReward: 12,
+      gemsReward: 2,
       dropItemIds: ['healing_potion'],
     },
     {
@@ -248,6 +249,7 @@ export const starterDatabase: Database = {
       moveSpeedPerTurn: 1,
       xpReward: 40,
       goldReward: 20,
+      gemsReward: 5,
       dropItemIds: ['iron_sword'],
     },
   ],
@@ -350,6 +352,22 @@ export const starterDatabase: Database = {
       itemIds: [],
       spellIds: [],
       skillIds: ['cartography', 'thievery', 'mountaineer'],
+    },
+    {
+      id: 'town_bank',
+      name: '查哈銀行',
+      type: 'bank',
+      itemIds: [],
+      spellIds: [],
+      skillIds: [],
+    },
+    {
+      id: 'town_inn',
+      name: '打盹旅館',
+      type: 'inn',
+      itemIds: [],
+      spellIds: [],
+      skillIds: [],
     },
   ],
 };

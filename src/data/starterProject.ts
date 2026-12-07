@@ -12,6 +12,8 @@ export function createStarterSaveState(project: ProjectData): SaveState {
     mapId: project.meta.startMapId,
     position: { ...project.meta.startPosition },
     gold: 200,
+    gems: 10,
+    bank: { gold: 0, gems: 0 },
     food: 20,
     day: 1,
     flags: {},

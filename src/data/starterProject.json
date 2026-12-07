@@ -271,6 +271,7 @@
         "moveSpeedPerTurn": 1,
         "xpReward": 25,
         "goldReward": 12,
+        "gemsReward": 2,
         "dropItemIds": [
           "healing_potion"
         ]
@@ -288,6 +289,7 @@
         "moveSpeedPerTurn": 1,
         "xpReward": 40,
         "goldReward": 20,
+        "gemsReward": 5,
         "dropItemIds": [
           "iron_sword"
         ]
@@ -409,6 +411,22 @@
           "thievery",
           "mountaineer"
         ]
+      },
+      {
+        "id": "town_bank",
+        "name": "查哈銀行",
+        "type": "bank",
+        "itemIds": [],
+        "spellIds": [],
+        "skillIds": []
+      },
+      {
+        "id": "town_inn",
+        "name": "打盹旅館",
+        "type": "inn",
+        "itemIds": [],
+        "spellIds": [],
+        "skillIds": []
       }
     ]
   },

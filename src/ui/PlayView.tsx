@@ -56,6 +56,10 @@ export function PlayView() {
     trainPartyMember,
     learnGuildSpell,
     learnTrainerSkill,
+    bankDeposit,
+    bankWithdraw,
+    createCustomPartyMember,
+    removeCustomPartyMember,
     toggleEquipItem,
     useInventoryItem,
     dropInventoryItem,
@@ -265,9 +269,12 @@ export function PlayView() {
           />
         </div>
 
-        <div className="panel-box" style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between' }}>
+        <div className="panel-box" style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
           <span>
             {zhTW.hud.gold}：<strong>{save.gold}</strong>
+          </span>
+          <span>
+            寶石：<strong style={{ color: '#38bdf8' }}>{save.gems ?? 0}</strong>
           </span>
           <span>
             {zhTW.hud.food}：<strong>{save.food}</strong>
@@ -275,30 +282,12 @@ export function PlayView() {
           <span>{zhTW.hud.day.replace('{day}', String(save.day))}</span>
         </div>
 
-        <div className="panel-box">
-          <div className="panel-title">
-            <span>移動控制（W/Q/S/E + A/D）</span>
-          </div>
-          <div className="dpad-grid">
-            <button type="button" className="btn" onClick={() => turn('left')} title="左轉 (Q)">
-              <RotateCcw size={14} />
-            </button>
-            <button type="button" className="btn" onClick={() => move('forward')} title="前進 (W)">
-              <ArrowUp size={14} />
-            </button>
-            <button type="button" className="btn" onClick={() => turn('right')} title="右轉 (E)">
-              <RotateCw size={14} />
-            </button>
-            <button type="button" className="btn" onClick={() => move('strafeLeft')} title="左平移 (A)">
-              <ArrowLeft size={14} />
-            </button>
-            <button type="button" className="btn" onClick={() => move('backward')} title="後退 (S)">
-              <ArrowDown size={14} />
-            </button>
-            <button type="button" className="btn" onClick={() => move('strafeRight')} title="右平移 (D)">
-              <ArrowRight size={14} />
-            </button>
-          </div>
+        <div className="panel-box" style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ color: '#9aa3b2' }}>銀行存款</span>
+          <span>
+            金幣 <strong>{save.bank?.gold ?? 0}</strong> · 寶石{' '}
+            <strong style={{ color: '#38bdf8' }}>{save.bank?.gems ?? 0}</strong>
+          </span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -325,6 +314,32 @@ export function PlayView() {
               onClick={() => setShowQuests(true)}
             >
               <BookOpen size={14} /> {zhTW.hud.questLog}
+            </button>
+          </div>
+        </div>
+
+        <div className="panel-box">
+          <div className="panel-title">
+            <span>移動控制（W/Q/S/E + A/D）</span>
+          </div>
+          <div className="dpad-grid">
+            <button type="button" className="btn" onClick={() => turn('left')} title="左轉 (Q)">
+              <RotateCcw size={14} />
+            </button>
+            <button type="button" className="btn" onClick={() => move('forward')} title="前進 (W)">
+              <ArrowUp size={14} />
+            </button>
+            <button type="button" className="btn" onClick={() => turn('right')} title="右轉 (E)">
+              <RotateCw size={14} />
+            </button>
+            <button type="button" className="btn" onClick={() => move('strafeLeft')} title="左平移 (A)">
+              <ArrowLeft size={14} />
+            </button>
+            <button type="button" className="btn" onClick={() => move('backward')} title="後退 (S)">
+              <ArrowDown size={14} />
+            </button>
+            <button type="button" className="btn" onClick={() => move('strafeRight')} title="右平移 (D)">
+              <ArrowRight size={14} />
             </button>
           </div>
         </div>
@@ -403,6 +418,10 @@ export function PlayView() {
             onTrainMember={trainPartyMember}
             onLearnSpell={learnGuildSpell}
             onLearnSkill={learnTrainerSkill}
+            onBankDeposit={bankDeposit}
+            onBankWithdraw={bankWithdraw}
+            onCreateCharacter={createCustomPartyMember}
+            onRemoveCharacter={removeCustomPartyMember}
             onClose={closeShop}
           />
         );

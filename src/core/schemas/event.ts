@@ -26,6 +26,10 @@ export const ConditionSchema = z.discriminatedUnion('type', [
     amount: z.number().int().min(0),
   }),
   z.object({
+    type: z.literal('has_gems'),
+    amount: z.number().int().min(0),
+  }),
+  z.object({
     type: z.literal('has_skill'),
     skillId: z.string().min(1),
   }),
@@ -67,6 +71,10 @@ export const ActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('modify_gold'),
+    amount: z.number().int(),
+  }),
+  z.object({
+    type: z.literal('modify_gems'),
     amount: z.number().int(),
   }),
   z.object({

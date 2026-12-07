@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { assetResolver } from '../../assets/index.ts';
 import {
   getRequiredXpForNextLevel,
   getTrainingCostForNextLevel,
@@ -18,6 +19,15 @@ interface ShopModalProps {
   onTrainMember: (memberId: string, maxLevel?: number) => void;
   onLearnSpell: (memberId: string, spellId: string, shopId: string) => void;
   onLearnSkill: (memberId: string, skillId: string) => void;
+  onBankDeposit: (currency: 'gold' | 'gems', amount: number) => void;
+  onBankWithdraw: (currency: 'gold' | 'gems', amount: number) => void;
+  onCreateCharacter: (params: {
+    name: string;
+    raceId: string;
+    classId: string;
+    portraitAssetId: string;
+  }) => void;
+  onRemoveCharacter: (memberId: string) => void;
   onClose: () => void;
 }
 
@@ -32,11 +42,25 @@ export function ShopModal({
   onTrainMember,
   onLearnSpell,
   onLearnSkill,
+  onBankDeposit,
+  onBankWithdraw,
+  onCreateCharacter,
+  onRemoveCharacter,
   onClose,
 }: ShopModalProps) {
   const [selectedMemberId, setSelectedMemberId] = useState(
     save.party[0]?.id ?? '',
   );
+  const [bankAmount, setBankAmount] = useState(50);
+  const [newCharName, setNewCharName] = useState('新冒險者');
+  const [newCharRaceId, setNewCharRaceId] = useState(
+    database.races[0]?.id ?? 'human',
+  );
+  const [newCharClassId, setNewCharClassId] = useState(
+    database.classes[0]?.id ?? 'knight',
+  );
+  const [newCharPortrait, setNewCharPortrait] = useState('portrait_knight');
+
   const selectedMember =
     save.party.find((m) => m.id === selectedMemberId) ?? save.party[0];
 
@@ -58,7 +82,8 @@ export function ShopModal({
           <div>
             <h3 style={{ margin: 0, color: '#d4af37' }}>{shop.name}</h3>
             <div style={{ fontSize: 12, color: '#9aa3b2' }}>
-              隊伍金幣：<strong>{save.gold}</strong>
+              隊伍金幣：<strong>{save.gold}</strong> · 寶石：
+              <strong style={{ color: '#38bdf8' }}>{save.gems ?? 0}</strong>
               {shop.type === 'training' &&
                 ` · 訓練上限 Lv.${shop.maxLevel ?? 15}`}
             </div>
@@ -463,6 +488,203 @@ export function ShopModal({
                     </div>
                   );
                 })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 銀行介面 */}
+        {shop.type === 'bank' && (() => {
+          const bank = save.bank ?? { gold: 0, gems: 0 };
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="panel-box" style={{ fontSize: 12 }}>
+                <div className="panel-title">
+                  <span>銀行帳戶（每日休息自動計息 5%）</span>
+                </div>
+                <div style={{ display: 'flex', gap: 20 }}>
+                  <span>
+                    存款金幣：<strong>{bank.gold}</strong>
+                  </span>
+                  <span>
+                    存款寶石：<strong style={{ color: '#38bdf8' }}>{bank.gems}</strong>
+                  </span>
+                </div>
+              </div>
+
+              <div className="panel-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                  <span>存取金額：</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={bankAmount}
+                    onChange={(e) =>
+                      setBankAmount(Math.max(1, Number(e.target.value) || 1))
+                    }
+                    style={{
+                      width: 100,
+                      background: '#0d0f14',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      padding: '4px 8px',
+                    }}
+                  />
+                </label>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={save.gold < bankAmount}
+                      onClick={() => onBankDeposit('gold', bankAmount)}
+                    >
+                      存入金幣
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={bank.gold < bankAmount}
+                      onClick={() => onBankWithdraw('gold', bankAmount)}
+                    >
+                      提領金幣
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={(save.gems ?? 0) < bankAmount}
+                      onClick={() => onBankDeposit('gems', bankAmount)}
+                    >
+                      存入寶石
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={bank.gems < bankAmount}
+                      onClick={() => onBankWithdraw('gems', bankAmount)}
+                    >
+                      提領寶石
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* 旅館：建立 / 替換自創角色介面 */}
+        {shop.type === 'inn' && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="panel-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="panel-title">
+                <span>建立自創冒險者（上限 6 人）</span>
+              </div>
+              <input
+                type="text"
+                value={newCharName}
+                onChange={(e) => setNewCharName(e.target.value)}
+                placeholder="角色名稱"
+                style={{ background: '#0d0f14', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, padding: '6px 8px', fontSize: 12 }}
+              />
+              <select
+                value={newCharRaceId}
+                onChange={(e) => setNewCharRaceId(e.target.value)}
+                style={{ background: '#0d0f14', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, padding: '6px 8px', fontSize: 12 }}
+              >
+                {database.races.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    種族：{r.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={newCharClassId}
+                onChange={(e) => {
+                  const cid = e.target.value;
+                  setNewCharClassId(cid);
+                  if (cid === 'knight' || cid === 'archer' || cid === 'cleric' || cid === 'sorcerer') {
+                    setNewCharPortrait(`portrait_${cid}`);
+                  }
+                }}
+                style={{ background: '#0d0f14', color: '#e6e2d8', border: '1px solid #2d3548', borderRadius: 4, padding: '6px 8px', fontSize: 12 }}
+              >
+                {database.classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    職業：{c.name}
+                  </option>
+                ))}
+              </select>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {['portrait_knight', 'portrait_archer', 'portrait_cleric', 'portrait_sorcerer'].map((pid) => (
+                  <img
+                    key={pid}
+                    src={assetResolver.getDataUrl(pid)}
+                    alt={pid}
+                    onClick={() => setNewCharPortrait(pid)}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      imageRendering: 'pixelated',
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      border: newCharPortrait === pid ? '2px solid #d4af37' : '1px solid #2d3548',
+                    }}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={save.party.length >= 6}
+                onClick={() =>
+                  onCreateCharacter({
+                    name: newCharName,
+                    raceId: newCharRaceId,
+                    classId: newCharClassId,
+                    portraitAssetId: newCharPortrait,
+                  })
+                }
+              >
+                {save.party.length >= 6 ? '隊伍已滿 (6/6)' : '建立並加入隊伍'}
+              </button>
+            </div>
+
+            <div className="panel-box">
+              <div className="panel-title">
+                <span>現有隊伍成員（{save.party.length}/6）</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {save.party.map((m) => (
+                  <div
+                    key={m.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: 12,
+                      background: '#131722',
+                      padding: '6px 8px',
+                      borderRadius: 4,
+                    }}
+                  >
+                    <span>
+                      <strong>{m.name}</strong> (Lv.{m.level})
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      style={{ padding: '2px 8px', fontSize: 11 }}
+                      disabled={save.party.length <= 1}
+                      onClick={() => onRemoveCharacter(m.id)}
+                    >
+                      離隊
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

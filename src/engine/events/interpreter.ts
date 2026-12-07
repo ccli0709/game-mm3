@@ -43,6 +43,8 @@ export function checkConditions(
         );
       case 'has_gold':
         return save.gold >= c.amount;
+      case 'has_gems':
+        return (save.gems ?? 0) >= c.amount;
       case 'has_skill':
         return save.party.some((m) => m.skillIds.includes(c.skillId));
       case 'quest_stage':
@@ -170,6 +172,9 @@ export function executeEventActions(
       }
       case 'modify_gold':
         nextSave.gold = Math.max(0, nextSave.gold + action.amount);
+        break;
+      case 'modify_gems':
+        nextSave.gems = Math.max(0, (nextSave.gems ?? 0) + action.amount);
         break;
       case 'teleport':
         if (action.confirmText && action.confirmText.trim().length > 0) {

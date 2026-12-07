@@ -221,6 +221,8 @@ export function EventBlockEditor({
                 <option value="building_guild">魔法公會</option>
                 <option value="building_trainer">導師學院</option>
                 <option value="building_tavern">冒險者酒館</option>
+                <option value="building_bank">銀行</option>
+                <option value="building_inn">旅館</option>
                 {project.assets.customTextures
                   .filter((t) => t.category === 'monster')
                   .map((t) => (
@@ -285,6 +287,8 @@ export function EventBlockEditor({
                       };
                     } else if (t === 'has_gold') {
                       next = { type: 'has_gold', amount: 50 };
+                    } else if (t === 'has_gems') {
+                      next = { type: 'has_gems', amount: 5 };
                     } else if (t === 'has_skill') {
                       next = {
                         type: 'has_skill',
@@ -317,6 +321,7 @@ export function EventBlockEditor({
                   <option value="flag_equals">旗標等於</option>
                   <option value="has_item">持有道具</option>
                   <option value="has_gold">持有金幣</option>
+                  <option value="has_gems">持有寶石</option>
                   <option value="has_skill">擁有技能</option>
                   <option value="day_equals">第 N 天限定</option>
                   <option value="day_modulo">週期天數 (餘數)</option>
@@ -368,7 +373,7 @@ export function EventBlockEditor({
                     ))}
                   </select>
                 )}
-                {cond.type === 'has_gold' && (
+                {(cond.type === 'has_gold' || cond.type === 'has_gems') && (
                   <input
                     type="number"
                     value={cond.amount}
@@ -559,6 +564,9 @@ export function EventBlockEditor({
                         case 'modify_gold':
                           next = { type: 'modify_gold', amount: 50 };
                           break;
+                        case 'modify_gems':
+                          next = { type: 'modify_gems', amount: 5 };
+                          break;
                         case 'teleport':
                           next = {
                             type: 'teleport',
@@ -634,6 +642,7 @@ export function EventBlockEditor({
                     <option value="set_flag">設定旗標 (Flag)</option>
                     <option value="give_item">給予道具</option>
                     <option value="modify_gold">增減金幣</option>
+                    <option value="modify_gems">增減寶石</option>
                     <option value="teleport">傳送至地圖座標</option>
                     <option value="open_edge">開啟門/暗門</option>
                     <option value="start_combat">觸發戰鬥</option>
@@ -775,7 +784,7 @@ export function EventBlockEditor({
                   </select>
                 )}
 
-                {act.type === 'modify_gold' && (
+                {(act.type === 'modify_gold' || act.type === 'modify_gems') && (
                   <input
                     type="number"
                     value={act.amount}

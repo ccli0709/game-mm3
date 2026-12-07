@@ -22,6 +22,7 @@ export interface CombatEnemy {
   moveSpeedPerTurn: number;
   xpReward: number;
   goldReward: number;
+  gemsReward: number;
 }
 
 export interface TurnActor {
@@ -113,6 +114,7 @@ function toCombatEnemy(def: MonsterDef, idx: number): CombatEnemy {
     moveSpeedPerTurn: def.moveSpeedPerTurn,
     xpReward: def.xpReward,
     goldReward: def.goldReward,
+    gemsReward: def.gemsReward ?? 0,
   };
 }
 

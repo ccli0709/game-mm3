@@ -98,6 +98,15 @@ interface GameStoreState {
   trainPartyMember: (memberId: string, maxLevel?: number) => void;
   learnGuildSpell: (memberId: string, spellId: string, shopId: string) => void;
   learnTrainerSkill: (memberId: string, skillId: string) => void;
+  bankDeposit: (currency: 'gold' | 'gems', amount: number) => void;
+  bankWithdraw: (currency: 'gold' | 'gems', amount: number) => void;
+  createCustomPartyMember: (params: {
+    name: string;
+    raceId: string;
+    classId: string;
+    portraitAssetId: string;
+  }) => void;
+  removeCustomPartyMember: (memberId: string) => void;
   clearSystemMessage: () => void;
 
   combatAttack: (mode: 'melee' | 'ranged') => void;
@@ -829,14 +838,25 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       status: m.status === 'dead' ? ('dead' as const) : ('normal' as const),
     }));
 
+    const bank = save.bank ?? { gold: 0, gems: 0 };
+    const goldInterest = bank.gold > 0 ? Math.max(1, Math.floor(bank.gold * 0.05)) : 0;
+    const gemInterest = bank.gems > 0 ? Math.max(1, Math.floor(bank.gems * 0.05)) : 0;
+
     set({
       save: {
         ...save,
         food: project.meta.rules.requireFoodOnRest ? save.food - 1 : save.food,
         day: save.day + 1,
+        bank: {
+          gold: bank.gold + goldInterest,
+          gems: bank.gems + gemInterest,
+        },
         party: nextParty,
       },
-      systemMessage: '隊伍紮營休息了一晚，生命與法力已完全恢復。',
+      systemMessage:
+        goldInterest > 0 || gemInterest > 0
+          ? `隊伍紮營休息了一晚（生命/法力已恢復，銀行產生利息 +${goldInterest} 金幣、+${gemInterest} 寶石）。`
+          : '隊伍紮營休息了一晚，生命與法力已完全恢復。',
     });
   },
 
@@ -1267,6 +1287,141 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     });
   },
 
+  bankDeposit: (currency, amount) => {
+    const { save } = get();
+    const val = Math.floor(amount);
+    if (val <= 0) return;
+    const bank = save.bank ?? { gold: 0, gems: 0 };
+    const wallet = currency === 'gold' ? save.gold : (save.gems ?? 0);
+    if (wallet < val) {
+      set({
+        systemMessage: `${currency === 'gold' ? '金幣' : '寶石'}不足！`,
+      });
+      return;
+    }
+    set({
+      save: {
+        ...save,
+        gold: currency === 'gold' ? save.gold - val : save.gold,
+        gems: currency === 'gems' ? (save.gems ?? 0) - val : (save.gems ?? 0),
+        bank: {
+          gold: currency === 'gold' ? bank.gold + val : bank.gold,
+          gems: currency === 'gems' ? bank.gems + val : bank.gems,
+        },
+      },
+      systemMessage: `已存入 ${val} ${currency === 'gold' ? '金幣' : '寶石'}至銀行帳戶。`,
+    });
+  },
+
+  bankWithdraw: (currency, amount) => {
+    const { save } = get();
+    const val = Math.floor(amount);
+    if (val <= 0) return;
+    const bank = save.bank ?? { gold: 0, gems: 0 };
+    const stored = currency === 'gold' ? bank.gold : bank.gems;
+    if (stored < val) {
+      set({
+        systemMessage: `銀行內${currency === 'gold' ? '金幣' : '寶石'}餘額不足！`,
+      });
+      return;
+    }
+    set({
+      save: {
+        ...save,
+        gold: currency === 'gold' ? save.gold + val : save.gold,
+        gems: currency === 'gems' ? (save.gems ?? 0) + val : (save.gems ?? 0),
+        bank: {
+          gold: currency === 'gold' ? bank.gold - val : bank.gold,
+          gems: currency === 'gems' ? bank.gems - val : bank.gems,
+        },
+      },
+      systemMessage: `已從銀行提領 ${val} ${currency === 'gold' ? '金幣' : '寶石'}。`,
+    });
+  },
+
+  createCustomPartyMember: ({ name, raceId, classId, portraitAssetId }) => {
+    const { project, save } = get();
+    if (save.party.length >= 6) {
+      set({ systemMessage: '隊伍已滿 6 人，請先移除成員再建立新角色！' });
+      return;
+    }
+    const race = project.database.races.find((r) => r.id === raceId);
+    const cls = project.database.classes.find((c) => c.id === classId);
+    if (!race || !cls) return;
+
+    const baseStats = {
+      might: 11 + (race.statModifiers.might ?? 0),
+      intelligence: 11 + (race.statModifiers.intelligence ?? 0),
+      personality: 11 + (race.statModifiers.personality ?? 0),
+      endurance: 11 + (race.statModifiers.endurance ?? 0),
+      speed: 11 + (race.statModifiers.speed ?? 0),
+      accuracy: 11 + (race.statModifiers.accuracy ?? 0),
+      luck: 11 + (race.statModifiers.luck ?? 0),
+    };
+
+    const maxHp = calculateMaxHp(1, baseStats.endurance, cls);
+    const maxSp = calculateMaxSp(
+      1,
+      baseStats.intelligence,
+      baseStats.personality,
+      cls,
+    );
+
+    const startingWeapon =
+      cls.id === 'archer'
+        ? 'oak_bow'
+        : cls.id === 'knight'
+          ? 'iron_sword'
+          : 'oak_staff';
+
+    const startingSpells =
+      cls.magicSchool === 'arcane'
+        ? ['magic_arrow']
+        : cls.magicSchool === 'divine'
+          ? ['first_aid']
+          : [];
+
+    const newMember: PartyMember = {
+      id: `custom_${Date.now()}`,
+      name: name.trim() || '無名冒險者',
+      portraitAssetId,
+      raceId: race.id,
+      classId: cls.id,
+      isHireling: false,
+      level: 1,
+      xp: 0,
+      hp: { current: maxHp, max: maxHp },
+      sp: { current: maxSp, max: maxSp },
+      stats: baseStats,
+      status: 'normal',
+      skillIds: [],
+      spellIds: startingSpells,
+      inventory: [{ itemId: startingWeapon, equipped: true }],
+    };
+
+    set({
+      save: { ...save, party: [...save.party, newMember] },
+      systemMessage: `自創冒險者「${newMember.name}」已加入隊伍！`,
+    });
+  },
+
+  removeCustomPartyMember: (memberId) => {
+    const { save } = get();
+    if (save.party.length <= 1) {
+      set({ systemMessage: '隊伍至少須保留一名成員！' });
+      return;
+    }
+    const target = save.party.find((m) => m.id === memberId);
+    if (!target) return;
+    set({
+      save: {
+        ...save,
+        party: save.party.filter((m) => m.id !== memberId),
+      },
+      systemMessage: `${target.name} 已留在旅館休息並離開隊伍。`,
+    });
+  },
+
   clearSystemMessage: () => set({ systemMessage: null }),
 
   combatAttack: (mode) => {
@@ -1407,6 +1562,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (combat.result === 'victory') {
       const totalXp = combat.enemies.reduce((sum, e) => sum + e.xpReward, 0);
       const totalGold = combat.enemies.reduce((sum, e) => sum + e.goldReward, 0);
+      const totalGems = combat.enemies.reduce((sum, e) => sum + e.gemsReward, 0);
       const aliveCount = Math.max(1, save.party.filter((m) => m.hp.current > 0).length);
       const xpPerMember = Math.floor(totalXp / aliveCount);
 
@@ -1418,13 +1574,14 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         save: {
           ...save,
           gold: save.gold + totalGold,
+          gems: (save.gems ?? 0) + totalGems,
           party: nextParty,
         },
         defeatedSpawnIds: combat.spawnId
           ? [...defeatedSpawnIds, combat.spawnId]
           : defeatedSpawnIds,
         combat: null,
-        systemMessage: `戰鬥勝利！獲得 ${totalXp} 經驗值與 ${totalGold} 金幣。`,
+        systemMessage: `戰鬥勝利！獲得 ${totalXp} 經驗值、${totalGold} 金幣${totalGems > 0 ? `與 ${totalGems} 寶石` : ''}。`,
       });
     } else if (combat.result === 'defeat') {
       get().resetGame();

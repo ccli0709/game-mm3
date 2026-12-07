@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   FacingSchema,
+  ResistancesSchema,
   ResourcePoolSchema,
   StatsSchema,
   StatusConditionSchema,
@@ -26,6 +27,7 @@ export const PartyMemberSchema = z.object({
   hp: ResourcePoolSchema,
   sp: ResourcePoolSchema,
   stats: StatsSchema,
+  resistances: ResistancesSchema.optional(),
   status: StatusConditionSchema.default('normal'),
   skillIds: z.array(z.string()).default([]),
   spellIds: z.array(z.string()).default([]),
@@ -41,6 +43,13 @@ export const SaveStateSchema = z.object({
     facing: FacingSchema,
   }),
   gold: z.number().int().min(0),
+  gems: z.number().int().min(0).default(0),
+  bank: z
+    .object({
+      gold: z.number().int().min(0).default(0),
+      gems: z.number().int().min(0).default(0),
+    })
+    .default({ gold: 0, gems: 0 }),
   food: z.number().int().min(0),
   day: z.number().int().min(1),
   party: z.array(PartyMemberSchema).min(1).max(6),
