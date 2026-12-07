@@ -37,6 +37,11 @@ interface PartyCharacterModalProps {
   onToggleEquip: (memberId: string, slotIndex: number) => void;
   onUseItem: (memberId: string, slotIndex: number) => void;
   onDropItem: (memberId: string, slotIndex: number) => void;
+  onTransferItem?: (
+    fromMemberId: string,
+    slotIndex: number,
+    toMemberId: string,
+  ) => void;
   onCastSpell: (
     memberId: string,
     spellId: string,
@@ -55,12 +60,15 @@ export function PartyCharacterModal({
   onToggleEquip,
   onUseItem,
   onDropItem,
+  onTransferItem,
   onCastSpell,
   onDismissHireling,
   onClose,
 }: PartyCharacterModalProps) {
   const [rightTab, setRightTab] = useState<'inventory' | 'spells'>('inventory');
-  const [hoveredHintIdx, setHoveredHintIdx] = useState<number | null>(null);
+  const [transferringSlotIdx, setTransferringSlotIdx] = useState<number | null>(
+    null,
+  );
 
   const race = database.races.find((r) => r.id === member.raceId);
   const cls = database.classes.find((c) => c.id === member.classId);
@@ -85,7 +93,7 @@ export function PartyCharacterModal({
   const switchPartyMember = (delta: number) => {
     if (!onSelectMember || save.party.length <= 1 || partyIndex === -1) return;
     const nextIdx = (partyIndex + delta + save.party.length) % save.party.length;
-    setHoveredHintIdx(null);
+    setTransferringSlotIdx(null);
     onSelectMember(save.party[nextIdx].id);
   };
 
@@ -310,7 +318,10 @@ export function PartyCharacterModal({
                         0,
                         (item.armorClass ?? 0) + (mat?.acMod ?? 0),
                       );
-                      const showHint = hoveredHintIdx === origIdx;
+                      const isTransferring = transferringSlotIdx === origIdx;
+                      const otherMembers = save.party.filter(
+                        (m) => m.id !== member.id,
+                      );
 
                       return (
                         <div
@@ -318,8 +329,8 @@ export function PartyCharacterModal({
                           style={{
                             position: 'relative',
                             display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
+                            flexDirection: 'column',
+                            gap: 6,
                             background: '#131722',
                             padding: '6px 8px',
                             borderRadius: 4,
@@ -331,84 +342,58 @@ export function PartyCharacterModal({
                             fontSize: 12,
                           }}
                         >
-                          <div>
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 8,
+                            }}
+                          >
+                            <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                               <strong>{displayName}</strong>
-                              {isEquipment && (
-                                <span
-                                  style={{
-                                    position: 'relative',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: 15,
-                                    height: 15,
-                                    borderRadius: '50%',
-                                    border: '1px solid #64748b',
-                                    color: '#cbd5e1',
-                                    fontSize: 10,
-                                    cursor: 'help',
-                                    userSelect: 'none',
-                                  }}
-                                  onMouseEnter={() => setHoveredHintIdx(origIdx)}
-                                  onMouseLeave={() => setHoveredHintIdx(null)}
-                                >
-                                  ?
-                                  {showHint && (
-                                    <div
-                                      style={{
-                                        position: 'absolute',
-                                        bottom: '130%',
-                                        left: 0,
-                                        minWidth: 220,
-                                        background: '#0b0e14',
-                                        border: '1px solid #d4af37',
-                                        borderRadius: 6,
-                                        padding: '8px 10px',
-                                        fontSize: 11,
-                                        lineHeight: 1.5,
-                                        color: '#e6e2d8',
-                                        zIndex: 40,
-                                        boxShadow: '0 6px 18px rgba(0,0,0,0.65)',
-                                        pointerEvents: 'none',
-                                        whiteSpace: 'normal',
-                                      }}
-                                    >
-                                      <div style={{ color: '#d4af37', fontWeight: 700 }}>
-                                        原始物品：{item.name}
-                                      </div>
-                                      <div style={{ color: '#9aa3b2' }}>
-                                        {item.description}
-                                      </div>
-                                      <div>
-                                        原始屬性：
-                                        {isWeapon
-                                          ? `傷害 ${item.damage ?? 0}`
-                                          : `防禦 AC ${item.armorClass ?? 0}`}
-                                      </div>
-                                      {mat ? (
-                                        <div>
-                                          材質「{mat.name}」：傷害 {mat.dmgMod >= 0 ? '+' : ''}
-                                          {mat.dmgMod} / AC {mat.acMod >= 0 ? '+' : ''}
-                                          {mat.acMod} / 命中 {mat.hitMod >= 0 ? '+' : ''}
-                                          {mat.hitMod}
-                                        </div>
-                                      ) : (
-                                        <div style={{ color: '#64748b' }}>材質：無</div>
-                                      )}
-                                      {elem ? (
-                                        <div style={{ color: '#38bdf8' }}>
-                                          元素「{elem.name} Lv.{elem.tier}」：傷害 +
-                                          {elem.damageBonus} / {ELEMENT_SHORT_LABELS[elem.element]}抗性 +
-                                          {elem.resistanceBonus}%
-                                        </div>
-                                      ) : (
-                                        <div style={{ color: '#64748b' }}>元素：無</div>
-                                      )}
+                              <HintBadge>
+                                {isEquipment ? (
+                                  <>
+                                    <div style={{ color: '#d4af37', fontWeight: 700 }}>
+                                      原始物品：{item.name}
                                     </div>
-                                  )}
-                                </span>
-                              )}
+                                    <div style={{ color: '#9aa3b2' }}>
+                                      {item.description}
+                                    </div>
+                                    <div>
+                                      原始屬性：
+                                      {isWeapon
+                                        ? `傷害 ${item.damage ?? 0}`
+                                        : `防禦 AC ${item.armorClass ?? 0}`}
+                                    </div>
+                                    {mat ? (
+                                      <div>
+                                        材質「{mat.name}」：傷害 {mat.dmgMod >= 0 ? '+' : ''}
+                                        {mat.dmgMod} / AC {mat.acMod >= 0 ? '+' : ''}
+                                        {mat.acMod} / 命中 {mat.hitMod >= 0 ? '+' : ''}
+                                        {mat.hitMod}
+                                      </div>
+                                    ) : (
+                                      <div style={{ color: '#64748b' }}>材質：無</div>
+                                    )}
+                                    {elem ? (
+                                      <div style={{ color: '#38bdf8' }}>
+                                        元素「{elem.name} Lv.{elem.tier}」：傷害 +
+                                        {elem.damageBonus} / {ELEMENT_SHORT_LABELS[elem.element]}抗性 +
+                                        {elem.resistanceBonus}%
+                                      </div>
+                                    ) : (
+                                      <div style={{ color: '#64748b' }}>元素：無</div>
+                                    )}
+                                  </>
+                                ) : (
+                                  <div style={{ color: '#e6e2d8' }}>
+                                    {item.description}
+                                  </div>
+                                )}
+                              </HintBadge>
                               {slot.equipped && (
                                 <span style={{ color: '#d4af37' }}>[已裝備]</span>
                               )}
@@ -427,7 +412,7 @@ export function PartyCharacterModal({
                               )}
                             </div>
 
-                            {isEquipment ? (
+                            {isEquipment && (
                               <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
                                 {finalWeaponStats ? (
                                   <>
@@ -456,10 +441,6 @@ export function PartyCharacterModal({
                                   </>
                                 )}
                               </div>
-                            ) : (
-                              <div style={{ fontSize: 11, color: '#9aa3b2' }}>
-                                {item.description}
-                              </div>
                             )}
                           </div>
                           <div style={{ display: 'flex', gap: 4 }}>
@@ -483,6 +464,22 @@ export function PartyCharacterModal({
                                 {slot.equipped ? '卸下' : '裝備'}
                               </button>
                             ) : null}
+                            {!slot.equipped &&
+                              onTransferItem &&
+                              otherMembers.length > 0 && (
+                                <button
+                                  type="button"
+                                  className={`btn ${isTransferring ? 'btn-primary' : ''}`}
+                                  style={{ padding: '2px 6px', fontSize: 11 }}
+                                  onClick={() =>
+                                    setTransferringSlotIdx(
+                                      isTransferring ? null : origIdx,
+                                    )
+                                  }
+                                >
+                                  轉交
+                                </button>
+                              )}
                             {item.type !== 'quest_key' && (
                               <button
                                 type="button"
@@ -494,6 +491,45 @@ export function PartyCharacterModal({
                               </button>
                             )}
                           </div>
+                          </div>
+                          {isTransferring && (
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                flexWrap: 'wrap',
+                                paddingTop: 4,
+                                borderTop: '1px solid #2d3548',
+                                fontSize: 11,
+                              }}
+                            >
+                              <span style={{ color: '#9aa3b2' }}>轉交給：</span>
+                              {otherMembers.map((target) => (
+                                <button
+                                  key={target.id}
+                                  type="button"
+                                  className="btn"
+                                  disabled={target.inventory.length >= 18}
+                                  style={{ padding: '2px 6px', fontSize: 11 }}
+                                  onClick={() => {
+                                    onTransferItem?.(member.id, origIdx, target.id);
+                                    setTransferringSlotIdx(null);
+                                  }}
+                                >
+                                  {target.name} ({target.inventory.length}/18)
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                className="btn"
+                                style={{ padding: '2px 6px', fontSize: 11 }}
+                                onClick={() => setTransferringSlotIdx(null)}
+                              >
+                                取消
+                              </button>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -535,7 +571,12 @@ export function PartyCharacterModal({
                           }}
                         >
                           <div>
-                            <strong>{spell.name}</strong> ({spell.spCost} SP)
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                              <strong>{spell.name}</strong> ({spell.spCost} SP)
+                              <HintBadge>
+                                <div>{spell.description}</div>
+                              </HintBadge>
+                            </div>
                             {save.lloydsBeacon && (
                               <div style={{ fontSize: 11, color: '#38bdf8' }}>
                                 信標已設於 ({save.lloydsBeacon.x},{' '}
@@ -584,11 +625,26 @@ export function PartyCharacterModal({
                           borderRadius: 4,
                         }}
                       >
-                        <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                           <strong>{spell.name}</strong> ({spell.spCost} SP)
-                          <div style={{ fontSize: 11, color: '#9aa3b2' }}>
-                            {spell.description}
-                          </div>
+                          <HintBadge>
+                            <div>{spell.description}</div>
+                            {(() => {
+                              const spellElem = resolveElementAffix(
+                                spell.elementAffixId,
+                                database,
+                              );
+                              if (!spellElem) return null;
+                              return (
+                                <div style={{ color: '#38bdf8', marginTop: 2 }}>
+                                  元素「{spellElem.name} Lv.{spellElem.tier}」：傷害 +
+                                  {spellElem.damageBonus} /{' '}
+                                  {ELEMENT_SHORT_LABELS[spellElem.element]}抗性 +
+                                  {spellElem.resistanceBonus}%
+                                </div>
+                              );
+                            })()}
+                          </HintBadge>
                         </div>
                         {canCast && (
                           <button
@@ -624,5 +680,54 @@ export function PartyCharacterModal({
         )}
       </div>
     </div>
+  );
+}
+
+function HintBadge({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span
+      style={{
+        position: 'relative',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 15,
+        height: 15,
+        borderRadius: '50%',
+        border: '1px solid #64748b',
+        color: '#cbd5e1',
+        fontSize: 10,
+        cursor: 'help',
+        userSelect: 'none',
+      }}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      ?
+      {open && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '130%',
+            left: 0,
+            minWidth: 220,
+            background: '#0b0e14',
+            border: '1px solid #d4af37',
+            borderRadius: 6,
+            padding: '8px 10px',
+            fontSize: 11,
+            lineHeight: 1.5,
+            color: '#e6e2d8',
+            zIndex: 40,
+            boxShadow: '0 6px 18px rgba(0,0,0,0.65)',
+            pointerEvents: 'none',
+            whiteSpace: 'normal',
+          }}
+        >
+          {children}
+        </div>
+      )}
+    </span>
   );
 }

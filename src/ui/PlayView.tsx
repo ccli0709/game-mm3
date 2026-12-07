@@ -64,6 +64,7 @@ export function PlayView() {
     toggleEquipItem,
     useInventoryItem,
     dropInventoryItem,
+    transferInventoryItem,
     castOutOfCombatSpell,
     recruitHireling,
     dismissHireling,
@@ -412,6 +413,7 @@ export function PlayView() {
             onToggleEquip={toggleEquipItem}
             onUseItem={useInventoryItem}
             onDropItem={dropInventoryItem}
+            onTransferItem={transferInventoryItem}
             onCastSpell={castOutOfCombatSpell}
             onDismissHireling={dismissHireling}
             onClose={() => setSelectedMemberId(null)}

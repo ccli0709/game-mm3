@@ -82,6 +82,11 @@ interface GameStoreState {
   toggleEquipItem: (memberId: string, slotIndex: number) => void;
   useInventoryItem: (memberId: string, slotIndex: number) => void;
   dropInventoryItem: (memberId: string, slotIndex: number) => void;
+  transferInventoryItem: (
+    fromMemberId: string,
+    slotIndex: number,
+    toMemberId: string,
+  ) => void;
   castOutOfCombatSpell: (
     memberId: string,
     spellId: string,
@@ -1947,6 +1952,46 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     set({
       save: { ...save, party: nextParty },
       systemMessage: `已丟棄「${itemDef?.name ?? slot.itemId}」。`,
+    });
+  },
+
+  transferInventoryItem: (fromMemberId, slotIndex, toMemberId) => {
+    const { project, save } = get();
+    if (fromMemberId === toMemberId) return;
+    const fromMember = save.party.find((m) => m.id === fromMemberId);
+    const toMember = save.party.find((m) => m.id === toMemberId);
+    const slot = fromMember?.inventory[slotIndex];
+    if (!fromMember || !toMember || !slot) return;
+    if (slot.equipped) {
+      set({ systemMessage: '已裝備的物品無法直接轉交，請先卸下！' });
+      return;
+    }
+    if (toMember.inventory.length >= 18) {
+      set({ systemMessage: `${toMember.name} 的背包已滿（18 格）！` });
+      return;
+    }
+    const itemDef = project.database.items.find((i) => i.id === slot.itemId);
+    const displayName = itemDef
+      ? formatItemInstanceName(itemDef, slot, project.database)
+      : slot.itemId;
+    const nextParty = save.party.map((m) => {
+      if (m.id === fromMemberId) {
+        return {
+          ...m,
+          inventory: m.inventory.filter((_, idx) => idx !== slotIndex),
+        };
+      }
+      if (m.id === toMemberId) {
+        return {
+          ...m,
+          inventory: [...m.inventory, slot],
+        };
+      }
+      return m;
+    });
+    set({
+      save: { ...save, party: nextParty },
+      systemMessage: `已將「${displayName}」從 ${fromMember.name} 轉交給 ${toMember.name}。`,
     });
   },
 
