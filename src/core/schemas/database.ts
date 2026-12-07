@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   ElementTypeSchema,
+  ResistancesSchema,
   StatsSchema,
   StatusConditionSchema,
 } from './common.ts';
@@ -26,6 +27,19 @@ export const ClassDefSchema = z.object({
   magicSchool: MagicSchoolSchema,
   canEquipTypes: z.array(z.string()),
   baseAttacksPerRound: z.number().int().min(1).default(1),
+  baseStats: StatsSchema.partial().default({}),
+  baseResistances: ResistancesSchema.partial().default({}),
+  startingSpellIds: z.array(z.string()).default([]),
+  startingSkillIds: z.array(z.string()).default([]),
+  attackBonuses: z
+    .object({
+      melee: z.number().int().default(0),
+      ranged: z.number().int().default(0),
+      magic: z.number().int().default(0),
+    })
+    .default({ melee: 0, ranged: 0, magic: 0 }),
+  canUseShield: z.boolean().default(false),
+  canUseMagic: z.boolean().default(true),
 });
 
 /** 次要技能定義 */

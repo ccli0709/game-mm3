@@ -1395,7 +1395,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       }
     }
 
-    if (classDef.magicSchool !== spell.school) {
+    if (!classDef.canUseMagic || classDef.magicSchool !== spell.school) {
       set({
         systemMessage: `${classDef.name} 無法學習此學派法術！`,
       });
@@ -1520,36 +1520,51 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (!race || !cls) return;
 
     const baseStats = {
-      might: 11 + (race.statModifiers.might ?? 0),
-      intelligence: 11 + (race.statModifiers.intelligence ?? 0),
-      personality: 11 + (race.statModifiers.personality ?? 0),
-      endurance: 11 + (race.statModifiers.endurance ?? 0),
-      speed: 11 + (race.statModifiers.speed ?? 0),
-      accuracy: 11 + (race.statModifiers.accuracy ?? 0),
-      luck: 11 + (race.statModifiers.luck ?? 0),
+      might: Math.max(1, 10 + (race.statModifiers.might ?? 0) + (cls.baseStats?.might ?? 0)),
+      intelligence: Math.max(
+        1,
+        10 + (race.statModifiers.intelligence ?? 0) + (cls.baseStats?.intelligence ?? 0),
+      ),
+      personality: Math.max(
+        1,
+        10 + (race.statModifiers.personality ?? 0) + (cls.baseStats?.personality ?? 0),
+      ),
+      endurance: Math.max(
+        1,
+        10 + (race.statModifiers.endurance ?? 0) + (cls.baseStats?.endurance ?? 0),
+      ),
+      speed: Math.max(1, 10 + (race.statModifiers.speed ?? 0) + (cls.baseStats?.speed ?? 0)),
+      accuracy: Math.max(
+        1,
+        10 + (race.statModifiers.accuracy ?? 0) + (cls.baseStats?.accuracy ?? 0),
+      ),
+      luck: Math.max(1, 10 + (race.statModifiers.luck ?? 0) + (cls.baseStats?.luck ?? 0)),
+    };
+
+    const baseResistances = {
+      fire: cls.baseResistances?.fire ?? 0,
+      electric: cls.baseResistances?.electric ?? 0,
+      cold: cls.baseResistances?.cold ?? 0,
+      acid: cls.baseResistances?.acid ?? 0,
+      magic: cls.baseResistances?.magic ?? 0,
     };
 
     const maxHp = calculateMaxHp(1, baseStats.endurance, cls);
-    const maxSp = calculateMaxSp(
-      1,
-      baseStats.intelligence,
-      baseStats.personality,
-      cls,
-    );
+    const maxSp = cls.canUseMagic
+      ? calculateMaxSp(1, baseStats.intelligence, baseStats.personality, cls)
+      : 0;
 
     const startingWeapon =
-      cls.id === 'archer'
+      cls.id === 'archer' || cls.id === 'ranger'
         ? 'oak_bow'
-        : cls.id === 'knight'
+        : cls.id === 'knight' || cls.id === 'paladin' || cls.id === 'barbarian'
           ? 'iron_sword'
           : 'oak_staff';
 
-    const startingSpells =
-      cls.magicSchool === 'arcane'
-        ? ['magic_arrow']
-        : cls.magicSchool === 'divine'
-          ? ['first_aid']
-          : [];
+    const startingSpells = cls.canUseMagic
+      ? [...(cls.startingSpellIds ?? [])]
+      : [];
+    const startingSkills = [...(cls.startingSkillIds ?? [])];
 
     const newMember: PartyMember = {
       id: `custom_${Date.now()}`,
@@ -1563,8 +1578,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       hp: { current: maxHp, max: maxHp },
       sp: { current: maxSp, max: maxSp },
       stats: baseStats,
+      resistances: baseResistances,
       status: 'normal',
-      skillIds: [],
+      skillIds: startingSkills,
       spellIds: startingSpells,
       inventory: [{ itemId: startingWeapon, equipped: true }],
     };
@@ -1901,7 +1917,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       });
       return;
     }
-    if (!slot.equipped && !classDef.canEquipTypes.includes(itemDef.type)) {
+    if (
+      !slot.equipped &&
+      ((itemDef.type === 'shield' && !classDef.canUseShield) ||
+        !classDef.canEquipTypes.includes(itemDef.type))
+    ) {
       set({ systemMessage: `${classDef.name} 無法裝備此類物品。` });
       return;
     }

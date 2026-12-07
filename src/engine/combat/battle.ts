@@ -227,8 +227,11 @@ export function performPartyAttack(
     };
   }
 
+  const classDef = db.classes.find((c) => c.id === member.classId);
+  const classAtkBonus = classDef?.attackBonuses?.[mode] ?? 0;
+
   const dmg = calculatePhysicalDamage(
-    weapon.damage,
+    weapon.damage + classAtkBonus,
     mode === 'ranged' ? member.stats.accuracy : member.stats.might,
     enemy.armorClass,
   );
@@ -278,6 +281,16 @@ export function performPartySpell(
   let nextEnemies = [...combat.enemies];
   const logs = [...combat.logs];
   const elementAffix = resolveElementAffix(spell.elementAffixId, db);
+  const classDef = db?.classes.find((c) => c.id === caster.classId);
+  if (classDef && !classDef.canUseMagic) {
+    return {
+      combat: {
+        ...combat,
+        logs: [...combat.logs, `${caster.name} 的職業無法使用魔法！`],
+      },
+      party,
+    };
+  }
 
   if (spell.effectType === 'damage') {
     const aliveEnemies = nextEnemies.filter((e) => e.hp > 0);
@@ -289,12 +302,14 @@ export function performPartySpell(
           : [];
 
     const elemDmgBonus = elementAffix?.damageBonus ?? 0;
+    const classMagicBonus = classDef?.attackBonuses?.magic ?? 0;
     const elemTag = elementAffix ? `（${elementAffix.name}）` : '';
 
     for (const t of targets) {
       const dmg =
         spell.power +
         elemDmgBonus +
+        classMagicBonus +
         Math.floor(caster.stats.intelligence / 3);
       nextEnemies = nextEnemies.map((e) =>
         e.instanceId === t.instanceId ? { ...e, hp: Math.max(0, e.hp - dmg) } : e,

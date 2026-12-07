@@ -330,13 +330,18 @@ export function getMemberCombatSummary(
     }
   }
 
+  const classDef = db.classes.find((c) => c.id === member.classId);
   const mightMod = getStatModifier(member.stats.might);
   const accMod = getStatModifier(member.stats.accuracy);
+  const classMeleeBonus = classDef?.attackBonuses?.melee ?? 0;
+  const classRangedBonus = classDef?.attackBonuses?.ranged ?? 0;
 
   return {
-    meleeDamage: Math.max(1, meleeWeaponDmg + mightMod),
+    meleeDamage: Math.max(1, meleeWeaponDmg + mightMod + classMeleeBonus),
     rangedDamage:
-      rangedWeaponDmg !== null ? Math.max(1, rangedWeaponDmg + accMod) : null,
+      rangedWeaponDmg !== null
+        ? Math.max(1, rangedWeaponDmg + accMod + classRangedBonus)
+        : null,
     hitBonus: accMod + meleeHitMod + rangedHitMod,
     isMagical: meleeMagical || rangedMagical,
     totalAc: getMemberEffectiveArmorBonus(member, db, enableDurability),

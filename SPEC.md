@@ -35,7 +35,7 @@ src/
 ├── core/                         # 核心領域模型與純公式（零 React/Three 依賴）
 │   ├── schemas/                  # Zod Schemas: common, database, map, event, quest, project, save
 │   ├── types/                    # 由 Zod 推導出的共用 TypeScript 型別
-│   └── formulas/                 # combat.ts（屬性修正、HP/SP 成長、物理傷害、行動順位）
+│   └── formulas/                 # combat.ts（基礎戰鬥/HP/SP 公式）、equipment.ts（22 材質、5 系×5 級元素詞綴、耐久修裝與角色戰鬥總計）
 ├── engine/                       # 純邏輯遊戲引擎
 │   ├── movement/                 # grid.ts（網格移動、90°轉向、雙向牆面碰撞、視野探索、朝向判定）
 │   ├── combat/                   # battle.ts（遠距/近戰階段、隨機目標、敵人 AI、撤退機率公式）
@@ -45,7 +45,7 @@ src/
 ├── assets/                       # resolver/AssetResolver.ts（程序化像素貼圖生成 + 自訂 Base64 貼圖覆寫）
 ├── storage/                      # indexeddb/projectStorage.ts, exporter/jsonExporter.ts
 ├── data/                         # 繁體中文預設資料
-│   ├── database/                 # starterDatabase.ts（2 種族、4 職業、技能、法術、道具、怪物、2 傭兵）
+│   ├── database/                 # starterDatabase.ts（2 種族、10 職業、技能、法術、無前綴基底道具、22 材質、25 元素詞綴、怪物、傭兵、商店）
 │   ├── maps/                     # starterMaps.ts（湧泉鎮 16×16、古老地窖 16×16）
 │   ├── starterProject.json       # 預設遊戲設定檔（Dev 模式可直接寫入更新）
 │   └── starterProject.ts         # createStarterProject / createStarterSaveState
@@ -55,12 +55,12 @@ src/
 │   ├── PlayView.tsx              # 主畫面布局、鍵盤與按鈕控制、對話/傳送確認框
 │   ├── hud/                      # Minimap.tsx（戰爭迷霧 + 巫師之眼透視 + 箭頭標示）、PartyBar.tsx
 │   ├── combat/                   # CombatOverlay.tsx（遠距半透明疊加、隨機目標、階段/撤退控制）
-│   ├── panels/                   # PartyCharacterModal.tsx（18 格背包/非戰鬥法術書）、HirelingModal.tsx、QuestLogModal.tsx
-│   └── dialogs/                  # DialogBox.tsx
+│   ├── panels/                   # PartyCharacterModal.tsx（左右切換隊員、背包/法術書分頁、轉交與 ? 提示）、ShopModal.tsx（8 類城鎮設施與修裝）、HirelingModal.tsx、QuestLogModal.tsx
+│   └── dialogs/                  # DialogBox.tsx、PasswordPromptModal.tsx
 └── editor/                       # 後台編輯器介面
     ├── layout/                   # EditorView.tsx（4 分頁、自動儲存提示、匯入/匯出、Dev 寫入預設檔）
-    ├── map-editor/               # MapEventEditor.tsx（筆刷、四向邊界、怪物點）、EventBlockEditor.tsx（TCA 積木 + 上下排序）
-    ├── db-editor/                # DatabaseEditor.tsx（怪物/道具/法術 CRUD）、AssetUploadPanel.tsx（自訂 2D 貼圖）
+    ├── map-editor/               # MapEventEditor.tsx（類型樹狀清單、樣板生成/重新生成、刪除確認）、mapGenerator.ts（DFS 迷宮與城鎮設施房間）、MapGraphViewerModal.tsx（有向傳送關聯圖）、EventBlockEditor.tsx（TCA 積木 + 上下排序）
+    ├── db-editor/                # DatabaseEditor.tsx（怪物/道具樹狀/材質/元素樹狀/法術 CRUD）、AssetUploadPanel.tsx（自訂 2D 貼圖）
     ├── quest-editor/             # QuestEditor.tsx（任務階段編輯 + 全域旗標總覽）
     └── linter/                   # contentLinter.ts（靜態檢查與 BFS 連通性）、LinterAndExportTab.tsx
 ```
@@ -82,9 +82,11 @@ src/
 ### 3.2 隊伍、角色管理與傭兵招募
 * **隊伍編制**：最多 **6 人**（預設 4 名角色：亞瑟/騎士、希爾薇/弓箭手、羅蘭/牧師、梅林/法師，另可招募最多 2 名傭兵）。
 * **城鎮限定傭兵招募**：僅於 `map.type === 'town'` 地圖可開啟「冒險者酒館」或點擊底部「+ 招募傭兵」空位付費招募傭兵（`傭兵雷歐`、`女祭司菲歐娜`），非城鎮地圖自動停用並阻擋。
-* **角色詳細面板**：點擊底部頭像開啟，查看 7 大主屬性與次要技能、管理 **18 格背包**（裝備/卸下/使用消耗品/丟棄）與施放非戰鬥法術。
+* **角色詳細面板**：點擊底部頭像開啟，支援左右按鈕切換檢視前後隊員、顯示七大主屬性與戰鬥總計（近戰/遠距總傷害、命中修正、魔法破防、總 AC）、有效元素抗力；右欄採 **背包／法術書分頁**（已裝備置頂，武器/護甲/盾牌限各 1、飾品限 3，未裝備物品可 **轉交** 給其他隊友；裝備只顯示最終計算數值，原始屬性/前綴與物品/法術說明皆以 `?` 懸浮 Hint 顯示）。
 
 ### 3.3 距離階段制回合戰鬥
+* **視線與地形阻擋**：牆壁（`wall` / `locked_door` / `secret_door`）、森林（`forest`）與山脈（`mountain`）視為攻擊無法穿透；遇敵警戒（距離 `<= 3` 格）、遠近距攻擊、攻擊法術與敵人回合皆檢核 `hasLineOfSight`，受阻時不觸發遇敵或禁止攻擊。
+* **物理免疫與元素抗性**：支援 `physicalImmune` 怪物（僅可用法術或帶元素附魔的武器傷害），以及依裝備與 `buff` 法術加成的 5 系元素抗力減傷。
 以曼哈頓距離判定戰鬥階段與行動規則：
 
 | 距離 | 戰鬥階段 | 我方移動 | 撤退按鈕 | 攻擊與施法規則 | 敵人回合行為 |
@@ -95,9 +97,9 @@ src/
 ### 3.4 TCA 事件引擎與任務日誌
 * **TCA（Trigger → Condition → Action）**：
   * **Trigger**：`on_step`、`on_interact`、`on_facing_wall`、`on_monster_defeat`。
-  * **Condition**：`flag_equals`、`has_item`、`has_gold`、`has_skill`、`quest_stage`（支援調整前後順序）。
-  * **Action**：`show_dialog`、`set_flag`、`give_item`、`remove_item`、`modify_gold`、`teleport`（支援選填 `confirmText` 跳出「是 / 否」確認框）、`open_edge`、`start_combat`、`open_shop`（支援調整前後順序）。
-  * 支援選填 `spriteAssetId`，讓事件（如湧泉鎮長老 `npc_elder`）於 3D 場景顯示對應 2D Billboard。
+  * **Condition**：`flag_equals`、`has_item`、`has_gold`、`has_gems`、`has_skill`、`quest_stage`、`day_equals`、`day_modulo`（支援調整前後順序）。
+  * **Action**：`show_dialog`（玩家確認後才執行下一動作）、`set_flag`、`give_item`、`give_random_items`（可設數量範圍預設 1~3 與掉落稀有度 0~100）、`remove_item`、`modify_gold`、`modify_gems`、`teleport`（支援選填 `confirmText` 跳出確認框）、`open_edge`、`toggle_edges`、`set_tile_damage`、`start_combat`、`open_shop`、`prompt_password`（支援調整前後順序）。
+  * 支援選填 `spriteAssetId`（含 NPC 與城鎮建築圖示），讓事件於 3D 場景顯示對應 2D Billboard。
 * **任務日誌**：自動依據 `SaveState.flags` 推進主/支線任務階段並顯示目前目標。
 
 ---
@@ -109,11 +111,28 @@ src/
 * **Phase 2（後台編輯器與本地儲存）**：已完成（IndexedDB 自動暫存、`.mm3proj.json` 匯出/匯入、2D 地圖筆刷與四向牆面編輯、TCA 事件積木與排序、資料庫 CRUD、任務與旗標總覽、一鍵從選取格位試玩、Dev 模式寫入 `starterProject.json`）。
 * **Phase 3（經典探索與自訂素材）**：已完成（18 格背包穿脫與使用、*巫師之眼* / *勞埃德信標*、城鎮限定傭兵招募、自訂 2D 貼圖上傳與內建素材覆寫、Content Linter 與 BFS 地圖連通性檢查）。
 
-### 4.2 後續開發路線圖（對照 `story/` 原版《魔法門III》說明與攻略整理）
+* **Phase 4（城鎮經濟、養成與經典解謎）**：已完成（商店/神殿/訓練場/魔法公會/導師學院/銀行/旅館/酒館 8 類設施、雙貨幣金幣＋寶石、自創角色建立與替換、密碼謎題 `prompt_password`、拉桿多點連動與陷阱地格、`day_equals`/`day_modulo`、力量撞門 Bash、完整異常狀態與 5 系抗力、物理免疫怪、戰鬥中近戰轉向不耗回合、指令列靠下對齊）。
+* **Phase 5（裝備詞綴、探索法術、耐久與編輯器強化）**：主體已完成
+  * **裝備與詞綴系統**：10 大 MM3 經典職業、22 種材質資料庫、5 系 × 5 級元素詞綴資料庫（可於後台隨機生成五級並編輯）；基底裝備去前綴，商店／掉寶／隨機事件依稀有度動態附加「元素-材質-基底名」前綴並加乘傷害與元素抗性；`enableDurability` 裝備損耗、破損禁裝與鐵匠修裝流程。
+  * **法術系統**：探索法術（照明術、跳躍術、飄浮術、水上飄、穿透術、城市傳送）與一次性卷軸（`scroll`）；法術表可關聯元素表項目，施放攻擊或 `buff` 法術時套用對應元素傷害／抗性加成。
+  * **後台編輯器強化**：道具表與元素表樹狀分類清單；地圖列表依「野外／城鎮／地下城」樹狀分類與名稱排序、新增樣板與既有地圖重新隨機生成（地下城 DFS 牆壁迷宮、城鎮設施置於 1×1 或 2×2 獨立房間）、地圖刪除確認、以及支援拖曳／縮放／點擊跳轉的有向地圖關聯檢視器。
+  * **尚未實作（後續擴充）**：`.zip` 專案包匯出/匯入（抽離大型自訂貼圖）、多區塊大世界與多陣營聲望範例劇本、以及 **後台資料庫「職業表」編輯頁籤**（見 4.3 規劃）。
+
+### 4.2 原版參考資料（對照 `story/` 原版《魔法門III》說明與攻略整理）
 
 依據 [story1.txt](file:///d:/Repositories/game-mm3/story/story1.txt) 與 [1991 魔法門3幻島歷險記 - 攻略.pdf](file:///d:/Repositories/game-mm3/story/1991%20%E9%AD%94%E6%B3%95%E9%96%803%E5%B9%BB%E5%B3%B6%E6%AD%B7%E9%9A%AA%E8%A8%98%20-%20%E6%94%BB%E7%95%A5.pdf) 之原版機制與玩法深度，後續規劃分為 **Phase 4（城鎮經濟、養成與解謎機制）** 與 **Phase 5（進階冒險與內容擴充）**：
 
-#### Phase 4：城鎮設施、角色養成與經典解謎引擎
+### 4.3 後續規劃（Phase 6：職業資料庫編輯與世界擴充）
+1. **後台資料庫「職業表（Classes）」編輯與職業屬性深化**
+   * 擴充 `ClassDefSchema`，新增職業起始預設能力：`baseStats`（基本屬性調整）、`baseResistances`（5 系初始元素抗性）、`startingSpellIds`（初始魔法書）、`startingSkillIds`（預設次要技能）、`attackBonuses`（近戰 / 遠距 / 魔法攻擊初始加成）、`canUseShield`（能否持盾）與 `canUseMagic`（能否使用魔法）。
+   * 於 `DatabaseEditor` 新增「職業表」分頁，支援可視化調整上述欄位，並與旅館「建立自創角色」及開局隊伍初始化串接。
+2. **大型專案包與多區塊世界範本**
+   * 支援 `.zip` 專案包匯出/匯入（抽離大型自訂貼圖）。
+   * 擴充多區塊大世界連結與多陣營聲望分支（善良/中立/邪惡城堡與多結局密碼鎖）範例劇本。
+3. **品質與效能優化**
+   * 針對 `three` 與後台編輯器設定 `vite.config.ts` `manualChunks` 拆包，並為核心公式與移動／戰鬥引擎補上自動化單元測試。
+
+### 4.4 原版機制明細（歷史規劃歸檔）
 1. **城鎮 6 大設施介面（串接 `ShopDef` 與 `open_shop`）**
    * **商店 / 武器防具行**：買賣裝備與補給品、支援神殿治療/休息後刷新商品。
    * **神殿（Temple）**：花費金幣治療異常狀態（中毒、生病、發瘋、石化、陣亡）與**捐獻**（觸發神殿祈禱旗標或暫時加成）。

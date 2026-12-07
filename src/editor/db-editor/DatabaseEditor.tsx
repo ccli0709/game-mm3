@@ -5,6 +5,7 @@ import {
   DEFAULT_MATERIALS,
   generateFiveTierElements,
   type AffixElementType,
+  type ClassDef,
   type ElementAffixDef,
   type ElementType,
   type ItemDef,
@@ -12,8 +13,10 @@ import {
   type MonsterDef,
   type ProjectData,
   type SpellDef,
+  type Stats,
   type StatusCondition,
 } from '../../core/index.ts';
+import { zhTW } from '../../i18n/zh-TW.ts';
 import { AssetUploadPanel } from './AssetUploadPanel.tsx';
 
 interface DatabaseEditorProps {
@@ -21,7 +24,14 @@ interface DatabaseEditorProps {
   onUpdateProject: (updater: (prev: ProjectData) => ProjectData) => void;
 }
 
-type DbTab = 'monsters' | 'items' | 'spells' | 'materials' | 'elements' | 'assets';
+type DbTab =
+  | 'monsters'
+  | 'items'
+  | 'spells'
+  | 'materials'
+  | 'elements'
+  | 'classes'
+  | 'assets';
 
 const AFFIX_ELEMENT_LABELS: Record<AffixElementType, string> = {
   fire: '火 (fire)',
@@ -64,6 +74,8 @@ export function DatabaseEditor({
       setSelectedId(project.database.materials[0]?.id ?? '');
     } else if (nextTab === 'elements') {
       setSelectedId(project.database.elements[0]?.id ?? '');
+    } else if (nextTab === 'classes') {
+      setSelectedId(project.database.classes[0]?.id ?? '');
     } else {
       setSelectedId(project.database.spells[0]?.id ?? '');
     }
@@ -81,6 +93,9 @@ export function DatabaseEditor({
   );
   const selectedElement = project.database.elements.find(
     (e) => e.id === selectedId,
+  );
+  const selectedClass = project.database.classes.find(
+    (c) => c.id === selectedId,
   );
 
   const addEntry = () => {
@@ -155,6 +170,31 @@ export function DatabaseEditor({
           elements: [...prev.database.elements, entry],
         },
       }));
+    } else if (tab === 'classes') {
+      const entry: ClassDef = {
+        id,
+        name: '新職業',
+        description: '自訂職業',
+        hpPerLevel: 8,
+        spPerLevel: 2,
+        magicSchool: 'arcane',
+        canEquipTypes: ['weapon_melee', 'armor', 'accessory'],
+        baseAttacksPerRound: 1,
+        baseStats: {},
+        baseResistances: {},
+        startingSpellIds: [],
+        startingSkillIds: [],
+        attackBonuses: { melee: 0, ranged: 0, magic: 0 },
+        canUseShield: false,
+        canUseMagic: true,
+      };
+      onUpdateProject((prev) => ({
+        ...prev,
+        database: {
+          ...prev.database,
+          classes: [...prev.database.classes, entry],
+        },
+      }));
     } else {
       const entry: SpellDef = {
         id,
@@ -185,7 +225,9 @@ export function DatabaseEditor({
           ? project.database.materials
           : tab === 'elements'
             ? project.database.elements
-            : project.database.spells;
+            : tab === 'classes'
+              ? project.database.classes
+              : project.database.spells;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
@@ -224,6 +266,13 @@ export function DatabaseEditor({
           onClick={() => switchTab('spells')}
         >
           法術表（{project.database.spells.length}）
+        </button>
+        <button
+          type="button"
+          className={`btn ${tab === 'classes' ? 'btn-primary' : ''}`}
+          onClick={() => switchTab('classes')}
+        >
+          職業表（{project.database.classes.length}）
         </button>
         <button
           type="button"
@@ -882,6 +931,305 @@ export function DatabaseEditor({
                     updateElement({ priceMultiplier: Math.max(0.1, val) })
                   }
                 />
+              </div>
+            );
+          })()}
+
+          {tab === 'classes' && selectedClass && (() => {
+            const updateClass = (patch: Partial<ClassDef>) =>
+              onUpdateProject((prev) => ({
+                ...prev,
+                database: {
+                  ...prev.database,
+                  classes: prev.database.classes.map((c) =>
+                    c.id === selectedClass.id ? { ...c, ...patch } : c,
+                  ),
+                },
+              }));
+            const bonuses = selectedClass.attackBonuses ?? {
+              melee: 0,
+              ranged: 0,
+              magic: 0,
+            };
+            const baseStats = selectedClass.baseStats ?? {};
+            const baseRes = selectedClass.baseResistances ?? {};
+            const startingSpells = selectedClass.startingSpellIds ?? [];
+            const startingSkills = selectedClass.startingSkillIds ?? [];
+            const canUseMagic = selectedClass.canUseMagic ?? true;
+            const canUseShield = selectedClass.canUseShield ?? false;
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 520 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <h3 style={{ margin: 0, color: '#d4af37' }}>{selectedClass.name}</h3>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={project.database.classes.length <= 1}
+                    onClick={() =>
+                      onUpdateProject((prev) => ({
+                        ...prev,
+                        database: {
+                          ...prev.database,
+                          classes: prev.database.classes.filter(
+                            (c) => c.id !== selectedClass.id,
+                          ),
+                        },
+                      }))
+                    }
+                  >
+                    <Trash2 size={13} /> 刪除
+                  </button>
+                </div>
+
+                <FieldRow
+                  label="職業名稱"
+                  value={selectedClass.name}
+                  onChange={(val) => updateClass({ name: val })}
+                />
+                <FieldRow
+                  label="說明"
+                  value={selectedClass.description}
+                  onChange={(val) => updateClass({ description: val })}
+                />
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                  <NumberRow
+                    label="每級 HP 成長"
+                    value={selectedClass.hpPerLevel}
+                    onChange={(val) =>
+                      updateClass({ hpPerLevel: Math.max(1, val) })
+                    }
+                  />
+                  <NumberRow
+                    label="每級 SP 成長"
+                    value={selectedClass.spPerLevel}
+                    onChange={(val) =>
+                      updateClass({ spPerLevel: Math.max(0, val) })
+                    }
+                  />
+                  <NumberRow
+                    label="基礎攻擊次數"
+                    value={selectedClass.baseAttacksPerRound}
+                    onChange={(val) =>
+                      updateClass({ baseAttacksPerRound: Math.max(1, val) })
+                    }
+                  />
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 16,
+                    padding: '6px 8px',
+                    background: '#131722',
+                    borderRadius: 4,
+                    fontSize: 12,
+                  }}
+                >
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={canUseShield}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        const nextEquip = checked
+                          ? Array.from(
+                              new Set([...selectedClass.canEquipTypes, 'shield']),
+                            )
+                          : selectedClass.canEquipTypes.filter(
+                              (t) => t !== 'shield',
+                            );
+                        updateClass({
+                          canUseShield: checked,
+                          canEquipTypes: nextEquip,
+                        });
+                      }}
+                    />
+                    能否持盾
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={canUseMagic}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        updateClass({
+                          canUseMagic: checked,
+                          magicSchool: checked
+                            ? selectedClass.magicSchool === 'none'
+                              ? 'arcane'
+                              : selectedClass.magicSchool
+                            : 'none',
+                        });
+                      }}
+                    />
+                    能否使用魔法
+                  </label>
+                </div>
+
+                {canUseMagic && (
+                  <SelectRow
+                    label="魔法學派"
+                    value={selectedClass.magicSchool}
+                    options={[
+                      { value: 'arcane', label: '秘法 (arcane)' },
+                      { value: 'divine', label: '神聖 (divine)' },
+                      { value: 'none', label: '無 (none)' },
+                    ]}
+                    onChange={(val) =>
+                      updateClass({
+                        magicSchool: val as ClassDef['magicSchool'],
+                      })
+                    }
+                  />
+                )}
+
+                <div style={{ fontSize: 12, color: '#d4af37', marginTop: 4 }}>
+                  初始攻擊加成
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                  <NumberRow
+                    label="近戰攻擊加成"
+                    value={bonuses.melee}
+                    onChange={(val) =>
+                      updateClass({
+                        attackBonuses: { ...bonuses, melee: val },
+                      })
+                    }
+                  />
+                  <NumberRow
+                    label="遠距攻擊加成"
+                    value={bonuses.ranged}
+                    onChange={(val) =>
+                      updateClass({
+                        attackBonuses: { ...bonuses, ranged: val },
+                      })
+                    }
+                  />
+                  <NumberRow
+                    label="魔法攻擊加成"
+                    value={bonuses.magic}
+                    onChange={(val) =>
+                      updateClass({
+                        attackBonuses: { ...bonuses, magic: val },
+                      })
+                    }
+                  />
+                </div>
+
+                <div style={{ fontSize: 12, color: '#d4af37', marginTop: 4 }}>
+                  基本屬性調整（建角時加於基礎 10 之上）
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                  {(Object.keys(zhTW.stats) as Array<keyof Stats>).map((statKey) => (
+                    <NumberRow
+                      key={statKey}
+                      label={zhTW.stats[statKey]}
+                      value={baseStats[statKey] ?? 0}
+                      onChange={(val) =>
+                        updateClass({
+                          baseStats: { ...baseStats, [statKey]: val },
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+
+                <div style={{ fontSize: 12, color: '#d4af37', marginTop: 4 }}>
+                  初始元素抗性（%）
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
+                  {(Object.keys(AFFIX_ELEMENT_LABELS) as AffixElementType[]).map(
+                    (elemKey) => (
+                      <NumberRow
+                        key={elemKey}
+                        label={AFFIX_ELEMENT_LABELS[elemKey].split(' ')[0]}
+                        value={baseRes[elemKey] ?? 0}
+                        onChange={(val) =>
+                          updateClass({
+                            baseResistances: {
+                              ...baseRes,
+                              [elemKey]: Math.min(100, Math.max(0, val)),
+                            },
+                          })
+                        }
+                      />
+                    ),
+                  )}
+                </div>
+
+                <div style={{ fontSize: 12, color: '#d4af37', marginTop: 4 }}>
+                  初始魔法書{!canUseMagic && '（此職業無法使用魔法）'}
+                </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: 4,
+                    padding: 8,
+                    background: '#131722',
+                    borderRadius: 4,
+                    fontSize: 12,
+                    opacity: canUseMagic ? 1 : 0.45,
+                  }}
+                >
+                  {project.database.spells.map((sp) => (
+                    <label
+                      key={sp.id}
+                      style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+                    >
+                      <input
+                        type="checkbox"
+                        disabled={!canUseMagic}
+                        checked={startingSpells.includes(sp.id)}
+                        onChange={(e) =>
+                          updateClass({
+                            startingSpellIds: e.target.checked
+                              ? [...startingSpells, sp.id]
+                              : startingSpells.filter((id) => id !== sp.id),
+                          })
+                        }
+                      />
+                      <span>{sp.name}</span>
+                    </label>
+                  ))}
+                </div>
+
+                <div style={{ fontSize: 12, color: '#d4af37', marginTop: 4 }}>
+                  預設次要技能
+                </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: 4,
+                    padding: 8,
+                    background: '#131722',
+                    borderRadius: 4,
+                    fontSize: 12,
+                  }}
+                >
+                  {project.database.skills.map((sk) => (
+                    <label
+                      key={sk.id}
+                      style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={startingSkills.includes(sk.id)}
+                        onChange={(e) =>
+                          updateClass({
+                            startingSkillIds: e.target.checked
+                              ? [...startingSkills, sk.id]
+                              : startingSkills.filter((id) => id !== sk.id),
+                          })
+                        }
+                      />
+                      <span>{sk.name}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
             );
           })()}
