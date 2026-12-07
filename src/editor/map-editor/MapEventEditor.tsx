@@ -1,13 +1,21 @@
 import { useState } from 'react';
-import { Play, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Play, Plus, RefreshCw } from 'lucide-react';
 import type {
   EdgeType,
   FloorType,
   MapData,
   ProjectData,
-  TileData,
 } from '../../core/index.ts';
 import { EventBlockEditor } from './EventBlockEditor.tsx';
+import { generateMapFromTemplate } from './mapGenerator.ts';
+
+type MapType = MapData['type'];
+
+const MAP_TYPE_OPTIONS: Array<{ value: MapType; label: string }> = [
+  { value: 'outdoor', label: '野外' },
+  { value: 'town', label: '城鎮' },
+  { value: 'dungeon', label: '地下城' },
+];
 
 interface MapEventEditorProps {
   project: ProjectData;
@@ -47,34 +55,6 @@ const EDGE_LABELS: Record<EdgeType, string> = {
   secret_door: '暗門',
 };
 
-function createBlankMap(id: string, name: string): MapData {
-  const width = 16;
-  const height = 16;
-  const tiles: TileData[][] = Array.from({ length: height }, (_, y) =>
-    Array.from({ length: width }, (_, x) => ({
-      floorType: 'stone' as const,
-      floorTextureId: 'floor_stone',
-      wallTextureId: 'wall_stone',
-      edges: {
-        N: y === 0 ? ('wall' as const) : ('none' as const),
-        S: y === height - 1 ? ('wall' as const) : ('none' as const),
-        W: x === 0 ? ('wall' as const) : ('none' as const),
-        E: x === width - 1 ? ('wall' as const) : ('none' as const),
-      },
-    })),
-  );
-  return {
-    id,
-    name,
-    type: 'dungeon',
-    width,
-    height,
-    ambientLight: 0.85,
-    tiles,
-    spawns: [],
-  };
-}
-
 export function MapEventEditor({
   project,
   onUpdateProject,
@@ -86,6 +66,22 @@ export function MapEventEditor({
   const [selectedTile, setSelectedTile] = useState({ x: 7, y: 10 });
   const [tool, setTool] = useState<'select' | 'paint_floor'>('select');
   const [brushFloor, setBrushFloor] = useState<FloorType>('stone');
+  const [collapsedMapTypes, setCollapsedMapTypes] = useState<
+    Record<string, boolean>
+  >({});
+
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [modalMode, setModalMode] = useState<'create' | 'regenerate'>('create');
+  const [newMapType, setNewMapType] = useState<MapType>('outdoor');
+  const [newMapName, setNewMapName] = useState('新野外地圖');
+  const [newWidth, setNewWidth] = useState(16);
+  const [newHeight, setNewHeight] = useState(16);
+  const [newDifficulty, setNewDifficulty] = useState(1);
+  const [newMonsterCount, setNewMonsterCount] = useState(5);
+  const [newChestCount, setNewChestCount] = useState(2);
+  const [selectedShopIds, setSelectedShopIds] = useState<string[]>(() =>
+    project.database.shops.map((s) => s.id),
+  );
 
   const currentMap =
     project.maps.find((m) => m.id === selectedMapId) ?? project.maps[0];
@@ -136,12 +132,90 @@ export function MapEventEditor({
     }));
   };
 
-  const addNewMap = () => {
-    const id = `map_${Date.now()}`;
-    const nextMap = createBlankMap(id, `新地圖 ${project.maps.length + 1}`);
-    onUpdateProject((prev) => ({ ...prev, maps: [...prev.maps, nextMap] }));
-    setSelectedMapId(id);
-    setSelectedTile({ x: 0, y: 0 });
+  const applyTemplateDefaults = (type: MapType, preserveNameAndSize = false) => {
+    setNewMapType(type);
+    if (!preserveNameAndSize) {
+      const label = MAP_TYPE_OPTIONS.find((o) => o.value === type)?.label ?? '';
+      setNewMapName(`新${label}地圖 ${project.maps.length + 1}`);
+      setNewWidth(16);
+      setNewHeight(16);
+    }
+    if (type === 'town') {
+      setNewMonsterCount(0);
+      setNewChestCount(1);
+      setSelectedShopIds(project.database.shops.map((s) => s.id));
+    } else if (type === 'outdoor') {
+      setNewMonsterCount(5);
+      setNewChestCount(2);
+    } else {
+      setNewMonsterCount(6);
+      setNewChestCount(4);
+    }
+  };
+
+  const openCreateModal = () => {
+    setModalMode('create');
+    applyTemplateDefaults('outdoor');
+    setNewDifficulty(1);
+    setShowCreateModal(true);
+  };
+
+  const openRegenerateModal = () => {
+    setModalMode('regenerate');
+    setNewMapType(currentMap.type);
+    setNewMapName(currentMap.name);
+    setNewWidth(currentMap.width);
+    setNewHeight(currentMap.height);
+    setNewDifficulty(1);
+    setNewMonsterCount(
+      currentMap.spawns.length > 0
+        ? currentMap.spawns.length
+        : currentMap.type === 'town'
+          ? 0
+          : 5,
+    );
+    setNewChestCount(currentMap.type === 'town' ? 1 : currentMap.type === 'outdoor' ? 2 : 4);
+    setSelectedShopIds(project.database.shops.map((s) => s.id));
+    setShowCreateModal(true);
+  };
+
+  const confirmCreateMap = () => {
+    const targetId = modalMode === 'regenerate' ? currentMap.id : `map_${Date.now()}`;
+    const { map: nextMap, events: generatedEvents } = generateMapFromTemplate(
+      {
+        id: targetId,
+        name: newMapName.trim() || `新地圖 ${project.maps.length + 1}`,
+        type: newMapType,
+        width: newWidth,
+        height: newHeight,
+        difficulty: newDifficulty,
+        monsterCount: newMonsterCount,
+        chestCount: newChestCount,
+        selectedShopIds,
+      },
+      project.database,
+    );
+    onUpdateProject((prev) => ({
+      ...prev,
+      maps:
+        modalMode === 'regenerate'
+          ? prev.maps.map((m) => (m.id === currentMap.id ? nextMap : m))
+          : [...prev.maps, nextMap],
+      events:
+        modalMode === 'regenerate'
+          ? [
+              ...prev.events.filter((e) => e.mapId !== currentMap.id),
+              ...generatedEvents,
+            ]
+          : [...prev.events, ...generatedEvents],
+    }));
+    setCollapsedMapTypes((prev) => ({ ...prev, [newMapType]: false }));
+    setSelectedMapId(targetId);
+    setSelectedTile({
+      x: Math.floor(nextMap.width / 2),
+      y: Math.floor(nextMap.height / 2),
+    });
+    setShowCreateModal(false);
   };
 
   const currentSpawn = currentMap.spawns.find(
@@ -172,29 +246,84 @@ export function MapEventEditor({
               type="button"
               className="btn"
               style={{ padding: '2px 6px', fontSize: 11 }}
-              onClick={addNewMap}
+              onClick={openCreateModal}
             >
               <Plus size={12} /> 新增
             </button>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {project.maps.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className={`btn ${m.id === currentMap.id ? 'btn-primary' : ''}`}
-                style={{ justifyContent: 'space-between' }}
-                onClick={() => {
-                  setSelectedMapId(m.id);
-                  setSelectedTile({ x: 0, y: 0 });
-                }}
-              >
-                <span>{m.name}</span>
-                <span style={{ fontSize: 11, opacity: 0.75 }}>
-                  {m.width}×{m.height}
-                </span>
-              </button>
-            ))}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {MAP_TYPE_OPTIONS.map((cat) => {
+              const groupMaps = project.maps
+                .filter((m) => m.type === cat.value)
+                .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+              const isCollapsed = Boolean(collapsedMapTypes[cat.value]);
+              return (
+                <div
+                  key={cat.value}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+                >
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{
+                      justifyContent: 'space-between',
+                      padding: '4px 8px',
+                      fontSize: 12,
+                      color: '#d4af37',
+                      background: '#131722',
+                    }}
+                    onClick={() =>
+                      setCollapsedMapTypes((prev) => ({
+                        ...prev,
+                        [cat.value]: !prev[cat.value],
+                      }))
+                    }
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      {isCollapsed ? (
+                        <ChevronRight size={13} />
+                      ) : (
+                        <ChevronDown size={13} />
+                      )}
+                      {cat.label}
+                    </span>
+                    <span style={{ color: '#9aa3b2', fontSize: 11 }}>
+                      {groupMaps.length}
+                    </span>
+                  </button>
+                  {!isCollapsed && groupMaps.length > 0 && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 3,
+                        marginLeft: 10,
+                        paddingLeft: 8,
+                        borderLeft: '1px solid #2d3548',
+                      }}
+                    >
+                      {groupMaps.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className={`btn ${m.id === currentMap.id ? 'btn-primary' : ''}`}
+                          style={{ justifyContent: 'space-between', fontSize: 12 }}
+                          onClick={() => {
+                            setSelectedMapId(m.id);
+                            setSelectedTile({ x: 0, y: 0 });
+                          }}
+                        >
+                          <span>{m.name}</span>
+                          <span style={{ fontSize: 11, opacity: 0.75 }}>
+                            {m.width}×{m.height}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -271,15 +400,24 @@ export function MapEventEditor({
             正在編輯：<strong>{currentMap.name}</strong> — 選取座標 (
             {selectedTile.x}, {selectedTile.y})
           </span>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() =>
-              onPlaytest(currentMap.id, selectedTile.x, selectedTile.y)
-            }
-          >
-            <Play size={13} /> 從此格位試玩
-          </button>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={openRegenerateModal}
+            >
+              <RefreshCw size={13} /> 重新隨機生成
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() =>
+                onPlaytest(currentMap.id, selectedTile.x, selectedTile.y)
+              }
+            >
+              <Play size={13} /> 從此格位試玩
+            </button>
+          </div>
         </div>
 
         <div
@@ -472,6 +610,235 @@ export function MapEventEditor({
           />
         </div>
       </div>
+
+      {showCreateModal && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowCreateModal(false)}
+        >
+          <div
+            className="modal-card"
+            style={{ width: 'min(480px, 92vw)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ marginTop: 0, color: '#d4af37' }}>
+              {modalMode === 'regenerate'
+                ? `重新隨機生成地圖：${currentMap.name}`
+                : '新增地圖（選擇樣板與隨機生成）'}
+            </h3>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12 }}>
+              <div>
+                <div style={{ color: '#9aa3b2', marginBottom: 4 }}>地圖類型樣板</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {MAP_TYPE_OPTIONS.map((opt, idx) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`btn ${newMapType === opt.value ? 'btn-primary' : ''}`}
+                      style={{ flex: 1 }}
+                      onClick={() =>
+                        applyTemplateDefaults(opt.value, modalMode === 'regenerate')
+                      }
+                    >
+                      ({idx + 1}) {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span style={{ color: '#9aa3b2' }}>地圖名稱</span>
+                <input
+                  type="text"
+                  value={newMapName}
+                  onChange={(e) => setNewMapName(e.target.value)}
+                  style={{
+                    background: '#0d0f14',
+                    color: '#e6e2d8',
+                    border: '1px solid #2d3548',
+                    borderRadius: 4,
+                    padding: '6px 8px',
+                  }}
+                />
+              </label>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ color: '#9aa3b2' }}>寬度（預設 16）</span>
+                  <input
+                    type="number"
+                    min={4}
+                    max={64}
+                    value={newWidth}
+                    onChange={(e) =>
+                      setNewWidth(Math.min(64, Math.max(4, Number(e.target.value) || 16)))
+                    }
+                    style={{
+                      background: '#0d0f14',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      padding: '6px 8px',
+                    }}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ color: '#9aa3b2' }}>高度（預設 16）</span>
+                  <input
+                    type="number"
+                    min={4}
+                    max={64}
+                    value={newHeight}
+                    onChange={(e) =>
+                      setNewHeight(Math.min(64, Math.max(4, Number(e.target.value) || 16)))
+                    }
+                    style={{
+                      background: '#0d0f14',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      padding: '6px 8px',
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ color: '#9aa3b2' }}>地圖難度 (1~5)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={newDifficulty}
+                    onChange={(e) =>
+                      setNewDifficulty(Math.min(5, Math.max(1, Number(e.target.value) || 1)))
+                    }
+                    style={{
+                      background: '#0d0f14',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      padding: '6px 8px',
+                    }}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ color: '#9aa3b2' }}>生成怪物數量</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={30}
+                    value={newMonsterCount}
+                    onChange={(e) =>
+                      setNewMonsterCount(Math.min(30, Math.max(0, Number(e.target.value) || 0)))
+                    }
+                    style={{
+                      background: '#0d0f14',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      padding: '6px 8px',
+                    }}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ color: '#9aa3b2' }}>寶箱數量</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={20}
+                    value={newChestCount}
+                    onChange={(e) =>
+                      setNewChestCount(Math.min(20, Math.max(0, Number(e.target.value) || 0)))
+                    }
+                    style={{
+                      background: '#0d0f14',
+                      color: '#e6e2d8',
+                      border: '1px solid #2d3548',
+                      borderRadius: 4,
+                      padding: '6px 8px',
+                    }}
+                  />
+                </label>
+              </div>
+              <div style={{ fontSize: 11, color: '#64748b' }}>
+                難度決定生成怪物強度與寶箱掉落稀有度（Lv.{newDifficulty} → 稀有度{' '}
+                {Math.min(100, (newDifficulty - 1) * 20 + 15)}）。
+              </div>
+
+              {newMapType === 'town' && (
+                <div
+                  className="panel-box"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+                >
+                  <div className="panel-title">
+                    <span>城鎮設施（預設全選）</span>
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ padding: '1px 6px', fontSize: 11 }}
+                      onClick={() =>
+                        setSelectedShopIds(
+                          selectedShopIds.length === project.database.shops.length
+                            ? []
+                            : project.database.shops.map((s) => s.id),
+                        )
+                      }
+                    >
+                      {selectedShopIds.length === project.database.shops.length
+                        ? '全不選'
+                        : '全選'}
+                    </button>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+                    {project.database.shops.map((shop) => {
+                      const checked = selectedShopIds.includes(shop.id);
+                      return (
+                        <label
+                          key={shop.id}
+                          style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) =>
+                              setSelectedShopIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, shop.id]
+                                  : prev.filter((id) => id !== shop.id),
+                              )
+                            }
+                          />
+                          <span>{shop.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setShowCreateModal(false)}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={confirmCreateMap}
+                >
+                  {modalMode === 'regenerate' ? '重新生成並覆寫' : '生成並建立地圖'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
