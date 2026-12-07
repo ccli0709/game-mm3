@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, Play, Plus, RefreshCw } from 'lucide-react';
+import { ChevronDown, ChevronRight, GitFork, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import type {
   EdgeType,
   FloorType,
@@ -8,6 +8,7 @@ import type {
 } from '../../core/index.ts';
 import { EventBlockEditor } from './EventBlockEditor.tsx';
 import { generateMapFromTemplate } from './mapGenerator.ts';
+import { MapGraphViewerModal } from './MapGraphViewerModal.tsx';
 
 type MapType = MapData['type'];
 
@@ -71,6 +72,8 @@ export function MapEventEditor({
   >({});
 
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showGraphModal, setShowGraphModal] = useState(false);
+  const [pendingDeleteMap, setPendingDeleteMap] = useState<MapData | null>(null);
   const [modalMode, setModalMode] = useState<'create' | 'regenerate'>('create');
   const [newMapType, setNewMapType] = useState<MapType>('outdoor');
   const [newMapName, setNewMapName] = useState('新野外地圖');
@@ -218,6 +221,35 @@ export function MapEventEditor({
     setShowCreateModal(false);
   };
 
+  const confirmDeleteMap = () => {
+    if (!pendingDeleteMap || project.maps.length <= 1) return;
+    const targetId = pendingDeleteMap.id;
+    const remainingMaps = project.maps.filter((m) => m.id !== targetId);
+    const fallbackMap = remainingMaps[0];
+    onUpdateProject((prev) => ({
+      ...prev,
+      maps: prev.maps.filter((m) => m.id !== targetId),
+      events: prev.events.filter((e) => e.mapId !== targetId),
+      meta:
+        prev.meta.startMapId === targetId && fallbackMap
+          ? {
+              ...prev.meta,
+              startMapId: fallbackMap.id,
+              startPosition: {
+                x: Math.floor(fallbackMap.width / 2),
+                y: Math.floor(fallbackMap.height / 2),
+                facing: 'N',
+              },
+            }
+          : prev.meta,
+    }));
+    if (selectedMapId === targetId && fallbackMap) {
+      setSelectedMapId(fallbackMap.id);
+      setSelectedTile({ x: 0, y: 0 });
+    }
+    setPendingDeleteMap(null);
+  };
+
   const currentSpawn = currentMap.spawns.find(
     (s) => s.position.x === selectedTile.x && s.position.y === selectedTile.y,
   );
@@ -242,14 +274,25 @@ export function MapEventEditor({
         <div className="panel-box">
           <div className="panel-title">
             <span>地圖列表</span>
-            <button
-              type="button"
-              className="btn"
-              style={{ padding: '2px 6px', fontSize: 11 }}
-              onClick={openCreateModal}
-            >
-              <Plus size={12} /> 新增
-            </button>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <button
+                type="button"
+                className="btn"
+                title="檢視所有地圖傳送關聯圖"
+                style={{ padding: '2px 6px', fontSize: 11 }}
+                onClick={() => setShowGraphModal(true)}
+              >
+                <GitFork size={12} /> 關聯圖
+              </button>
+              <button
+                type="button"
+                className="btn"
+                style={{ padding: '2px 6px', fontSize: 11 }}
+                onClick={openCreateModal}
+              >
+                <Plus size={12} /> 新增
+              </button>
+            </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {MAP_TYPE_OPTIONS.map((cat) => {
@@ -303,21 +346,52 @@ export function MapEventEditor({
                       }}
                     >
                       {groupMaps.map((m) => (
-                        <button
+                        <div
                           key={m.id}
-                          type="button"
-                          className={`btn ${m.id === currentMap.id ? 'btn-primary' : ''}`}
-                          style={{ justifyContent: 'space-between', fontSize: 12 }}
-                          onClick={() => {
-                            setSelectedMapId(m.id);
-                            setSelectedTile({ x: 0, y: 0 });
-                          }}
+                          style={{ display: 'flex', gap: 4, alignItems: 'center' }}
                         >
-                          <span>{m.name}</span>
-                          <span style={{ fontSize: 11, opacity: 0.75 }}>
-                            {m.width}×{m.height}
-                          </span>
-                        </button>
+                          <button
+                            type="button"
+                            className={`btn ${m.id === currentMap.id ? 'btn-primary' : ''}`}
+                            style={{
+                              flex: 1,
+                              justifyContent: 'space-between',
+                              fontSize: 12,
+                              minWidth: 0,
+                            }}
+                            onClick={() => {
+                              setSelectedMapId(m.id);
+                              setSelectedTile({ x: 0, y: 0 });
+                            }}
+                          >
+                            <span
+                              style={{
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {m.name}
+                            </span>
+                            <span style={{ fontSize: 11, opacity: 0.75 }}>
+                              {m.width}×{m.height}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            disabled={project.maps.length <= 1}
+                            title={
+                              project.maps.length <= 1
+                                ? '專案至少須保留一張地圖'
+                                : `刪除地圖「${m.name}」`
+                            }
+                            style={{ padding: '4px 6px', fontSize: 11 }}
+                            onClick={() => setPendingDeleteMap(m)}
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        </div>
                       ))}
                     </div>
                   )}
@@ -835,6 +909,68 @@ export function MapEventEditor({
                   {modalMode === 'regenerate' ? '重新生成並覆寫' : '生成並建立地圖'}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showGraphModal && (
+        <MapGraphViewerModal
+          project={project}
+          currentMapId={currentMap.id}
+          onSelectMap={(mapId) => {
+            setSelectedMapId(mapId);
+            setSelectedTile({ x: 0, y: 0 });
+          }}
+          onClose={() => setShowGraphModal(false)}
+        />
+      )}
+
+      {pendingDeleteMap && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setPendingDeleteMap(null)}
+        >
+          <div
+            className="modal-card"
+            style={{ width: 'min(420px, 90vw)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ marginTop: 0, color: '#f87171' }}>確認刪除地圖</h3>
+            <p style={{ fontSize: 13, lineHeight: 1.6 }}>
+              確定要刪除地圖「<strong>{pendingDeleteMap.name}</strong>」（
+              {pendingDeleteMap.width}×{pendingDeleteMap.height}）嗎？此動作無法復原。
+            </p>
+            {(() => {
+              const evtCount = project.events.filter(
+                (e) => e.mapId === pendingDeleteMap.id,
+              ).length;
+              return (
+                <div style={{ fontSize: 12, color: '#fbbf24', marginBottom: 12 }}>
+                  {evtCount > 0 && (
+                    <div>· 該地圖上的 {evtCount} 個事件將一併移除</div>
+                  )}
+                  {project.meta.startMapId === pendingDeleteMap.id && (
+                    <div>· 此地圖目前為遊戲起始地圖，刪除後將自動改為其他地圖</div>
+                  )}
+                </div>
+              );
+            })()}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setPendingDeleteMap(null)}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={confirmDeleteMap}
+              >
+                確認刪除
+              </button>
             </div>
           </div>
         </div>

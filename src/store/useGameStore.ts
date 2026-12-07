@@ -35,6 +35,7 @@ import {
   executeEventActions,
   findMatchingEvents,
   getForwardDelta,
+  hasLineOfSight,
   isFacingTarget,
   performEnemyTurn,
   performPartyAttack,
@@ -216,6 +217,23 @@ function resolveSingleEnemyAction(
   spawnMoved: boolean;
 } {
   const enableDurability = project.meta.rules.enableDurability;
+  if (combat.spawnId) {
+    const map = project.maps.find((m) => m.id === save.mapId);
+    const spawn = map?.spawns.find((s) => s.id === combat.spawnId);
+    if (map && spawn && !hasLineOfSight(map, spawn.position, save.position).clear) {
+      const enemyName =
+        combat.enemies.find((e) => e.instanceId === enemyId)?.name ?? '敵人';
+      return {
+        combat: {
+          ...combat,
+          logs: [...combat.logs, `${enemyName} 視線受阻，無法攻擊！`],
+        },
+        party,
+        project,
+        spawnMoved: spawnMovedThisBatch,
+      };
+    }
+  }
   const res = performEnemyTurn(combat, enemyId, party, {
     db: project.database,
     enableDurability,
@@ -685,11 +703,18 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           Math.abs(activeSpawn.position.y - result.position.y)
         : combat.distance;
 
-      if (newDist > 3) {
+      const losClear = activeSpawn
+        ? hasLineOfSight(map, result.position, activeSpawn.position).clear
+        : true;
+
+      if (newDist > 3 || !losClear) {
         set({
           save: nextSave,
           combat: null,
-          systemMessage: '隊伍已脫離敵人射程範圍。',
+          systemMessage:
+            newDist > 3
+              ? '隊伍已脫離敵人射程範圍。'
+              : '隊伍退入遮蔽物後方，已脫離敵人視線。',
         });
         return;
       }
@@ -714,13 +739,14 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return;
     }
 
-    // 檢查是否進入怪物警戒範圍（距離 <= 3 格即進入遠距戰鬥階段）
+    // 檢查是否進入怪物警戒範圍（距離 <= 3 格且視線無牆壁/森林/山脈阻擋）
     const spawn = map.spawns.find(
       (s) =>
         !defeatedSpawnIds.includes(s.id) &&
         Math.abs(s.position.x - result.position.x) +
           Math.abs(s.position.y - result.position.y) <=
-          3,
+          3 &&
+        hasLineOfSight(map, result.position, s.position).clear,
     );
 
     if (spawn) {
@@ -1576,17 +1602,41 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const member = save.party.find((m) => m.id === actor.id);
     if (!member) return;
 
-    if (mode === 'ranged' && combat.spawnId) {
+    if (combat.spawnId) {
       const map = project.maps.find((m) => m.id === save.mapId);
       const spawn = map?.spawns.find((s) => s.id === combat.spawnId);
-      if (spawn && !isFacingTarget(save.position, spawn.position)) {
-        set({
-          combat: {
-            ...combat,
-            logs: [...combat.logs, '未面向敵人，無法進行遠距射擊！請先轉向（Q/E）。'],
-          },
-        });
-        return;
+      if (map && spawn) {
+        const los = hasLineOfSight(map, save.position, spawn.position);
+        if (!los.clear) {
+          const blockLabel =
+            los.blockedBy === 'forest'
+              ? '森林'
+              : los.blockedBy === 'mountain'
+                ? '山脈'
+                : '牆壁';
+          set({
+            combat: {
+              ...combat,
+              logs: [
+                ...combat.logs,
+                `與敵人之間有${blockLabel}阻擋視線，無法進行攻擊！`,
+              ],
+            },
+          });
+          return;
+        }
+        if (mode === 'ranged' && !isFacingTarget(save.position, spawn.position)) {
+          set({
+            combat: {
+              ...combat,
+              logs: [
+                ...combat.logs,
+                '未面向敵人，無法進行遠距射擊！請先轉向（Q/E）。',
+              ],
+            },
+          });
+          return;
+        }
       }
     }
 
@@ -1640,14 +1690,38 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (spell.effectType === 'damage' && combat.spawnId) {
       const map = project.maps.find((m) => m.id === save.mapId);
       const spawn = map?.spawns.find((s) => s.id === combat.spawnId);
-      if (spawn && !isFacingTarget(save.position, spawn.position)) {
-        set({
-          combat: {
-            ...combat,
-            logs: [...combat.logs, '未面向敵人，無法施放攻擊法術！請先轉向（Q/E）。'],
-          },
-        });
-        return;
+      if (map && spawn) {
+        const los = hasLineOfSight(map, save.position, spawn.position);
+        if (!los.clear) {
+          const blockLabel =
+            los.blockedBy === 'forest'
+              ? '森林'
+              : los.blockedBy === 'mountain'
+                ? '山脈'
+                : '牆壁';
+          set({
+            combat: {
+              ...combat,
+              logs: [
+                ...combat.logs,
+                `與敵人之間有${blockLabel}阻擋視線，無法施放攻擊法術！`,
+              ],
+            },
+          });
+          return;
+        }
+        if (!isFacingTarget(save.position, spawn.position)) {
+          set({
+            combat: {
+              ...combat,
+              logs: [
+                ...combat.logs,
+                '未面向敵人，無法施放攻擊法術！請先轉向（Q/E）。',
+              ],
+            },
+          });
+          return;
+        }
       }
     }
 

@@ -159,6 +159,102 @@ export function isFacingTarget(
   }
 }
 
+export interface LineOfSightResult {
+  clear: boolean;
+  blockedBy?: 'wall' | 'forest' | 'mountain';
+}
+
+function isStepEdgeBlocked(
+  map: MapData,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): boolean {
+  const tileA = map.tiles[ay]?.[ax];
+  const tileB = map.tiles[by]?.[bx];
+  if (!tileA || !tileB) return true;
+  let dir: Facing;
+  if (bx > ax) dir = 'E';
+  else if (bx < ax) dir = 'W';
+  else if (by > ay) dir = 'S';
+  else dir = 'N';
+  return (
+    isEdgeBlocked(tileA.edges[dir]) ||
+    isEdgeBlocked(tileB.edges[OPPOSITE_EDGE[dir]])
+  );
+}
+
+function isTerrainSightBlocked(map: MapData, x: number, y: number): 'forest' | 'mountain' | null {
+  const floor = map.tiles[y]?.[x]?.floorType;
+  if (floor === 'forest' || floor === 'mountain') return floor;
+  return null;
+}
+
+/** 檢查兩點之間直線路徑是否被牆壁、森林或山脈阻擋攻擊 */
+export function hasLineOfSight(
+  map: MapData,
+  from: Position,
+  target: Position,
+): LineOfSightResult {
+  if (from.x === target.x && from.y === target.y) {
+    return { clear: true };
+  }
+
+  let cx = from.x;
+  let cy = from.y;
+  const dx = Math.abs(target.x - from.x);
+  const dy = Math.abs(target.y - from.y);
+  const sx = from.x < target.x ? 1 : -1;
+  const sy = from.y < target.y ? 1 : -1;
+  let err = dx - dy;
+
+  while (cx !== target.x || cy !== target.y) {
+    const e2 = 2 * err;
+    const stepX = e2 > -dy;
+    const stepY = e2 < dx;
+    const nx = stepX ? cx + sx : cx;
+    const ny = stepY ? cy + sy : cy;
+
+    if (stepX && stepY) {
+      // 斜向步進：只要其中一條正交 L 路徑完全暢通即視為可視，否則回傳阻擋原因
+      const blockXEdge = isStepEdgeBlocked(map, cx, cy, nx, cy);
+      const blockXNextEdge = isStepEdgeBlocked(map, nx, cy, nx, ny);
+      const blockXTerrain = isTerrainSightBlocked(map, nx, cy);
+      const pathXBlocked = blockXEdge || blockXNextEdge || Boolean(blockXTerrain);
+
+      const blockYEdge = isStepEdgeBlocked(map, cx, cy, cx, ny);
+      const blockYNextEdge = isStepEdgeBlocked(map, cx, ny, nx, ny);
+      const blockYTerrain = isTerrainSightBlocked(map, cx, ny);
+      const pathYBlocked = blockYEdge || blockYNextEdge || Boolean(blockYTerrain);
+
+      if (pathXBlocked && pathYBlocked) {
+        return {
+          clear: false,
+          blockedBy: blockXTerrain ?? blockYTerrain ?? 'wall',
+        };
+      }
+    } else if (isStepEdgeBlocked(map, cx, cy, nx, ny)) {
+      return { clear: false, blockedBy: 'wall' };
+    }
+
+    cx = nx;
+    cy = ny;
+
+    if (cx !== target.x || cy !== target.y) {
+      const terrainBlock = isTerrainSightBlocked(map, cx, cy);
+      if (terrainBlock) {
+        return { clear: false, blockedBy: terrainBlock };
+      }
+    }
+
+    if (stepX) err -= dy;
+    if (stepY) err += dx;
+  }
+
+  return { clear: true };
+}
+
 export interface BashResult {
   success: boolean;
   openedEdge?: { x: number; y: number; edge: Facing };

@@ -13,7 +13,7 @@ import {
   Tent,
 } from 'lucide-react';
 import { zhTW } from '../i18n/zh-TW.ts';
-import { isFacingTarget } from '../engine/index.ts';
+import { hasLineOfSight, isFacingTarget } from '../engine/index.ts';
 import { FirstPersonViewport } from '../renderer/index.ts';
 import { useGameStore } from '../store/index.ts';
 import { CombatOverlay } from './combat/CombatOverlay.tsx';
@@ -236,12 +236,16 @@ export function PlayView() {
           const facingEnemy = activeSpawn
             ? isFacingTarget(save.position, activeSpawn.position)
             : true;
+          const los = activeSpawn
+            ? hasLineOfSight(currentMap, save.position, activeSpawn.position)
+            : { clear: true };
           return (
             <CombatOverlay
               combat={combat}
               party={save.party}
               database={project.database}
               facingEnemy={facingEnemy}
+              lineOfSightBlockedBy={los.blockedBy}
               enableDurability={project.meta.rules.enableDurability}
               onAttack={combatAttack}
               onCastSpell={combatCastSpell}

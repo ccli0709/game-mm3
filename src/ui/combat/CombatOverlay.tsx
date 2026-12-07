@@ -14,6 +14,7 @@ interface CombatOverlayProps {
   party: PartyMember[];
   database: Database;
   facingEnemy: boolean;
+  lineOfSightBlockedBy?: 'wall' | 'forest' | 'mountain';
   enableDurability?: boolean;
   onAttack: (mode: 'melee' | 'ranged') => void;
   onCastSpell: (spellId: string) => void;
@@ -27,6 +28,7 @@ export function CombatOverlay({
   party,
   database,
   facingEnemy,
+  lineOfSightBlockedBy,
   enableDurability = false,
   onAttack,
   onCastSpell,
@@ -131,6 +133,15 @@ export function CombatOverlay({
       ? party.find((m) => m.id === currentActor.id)
       : undefined;
 
+  const blockedLabel =
+    lineOfSightBlockedBy === 'forest'
+      ? '森林'
+      : lineOfSightBlockedBy === 'mountain'
+        ? '山脈'
+        : lineOfSightBlockedBy === 'wall'
+          ? '牆壁'
+          : null;
+  const hasLos = !blockedLabel;
   const isRangedPhase = combat.distance >= 2;
   const canMove = combat.distance >= 2;
   const canRetreat = combat.distance <= 1;
@@ -178,6 +189,11 @@ export function CombatOverlay({
           {!facingEnemy && (
             <span style={{ color: '#fbbf24', marginLeft: 8 }}>
               [未面向敵人，請按 Q/E 轉向]
+            </span>
+          )}
+          {blockedLabel && (
+            <span style={{ color: '#f87171', marginLeft: 8 }}>
+              [視線受{blockedLabel}阻擋，無法攻擊]
             </span>
           )}
         </strong>
@@ -300,17 +316,24 @@ export function CombatOverlay({
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={isRangedPhase}
+                disabled={isRangedPhase || !hasLos}
                 onClick={() => onAttack('melee')}
+                title={blockedLabel ? `視線受${blockedLabel}阻擋` : undefined}
               >
                 {zhTW.combat.attackMelee}
               </button>
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={!isRangedPhase || !hasRangedWeapon || !facingEnemy}
+                disabled={!isRangedPhase || !hasRangedWeapon || !facingEnemy || !hasLos}
                 onClick={() => onAttack('ranged')}
-                title={!facingEnemy ? '必須面向敵人才能射擊' : undefined}
+                title={
+                  blockedLabel
+                    ? `視線受${blockedLabel}阻擋`
+                    : !facingEnemy
+                      ? '必須面向敵人才能射擊'
+                      : undefined
+                }
               >
                 {zhTW.combat.attackRanged}
               </button>
@@ -343,15 +366,24 @@ export function CombatOverlay({
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {memberSpells.map((spell) => {
                   const needsFacing = spell.effectType === 'damage' && !facingEnemy;
+                  const needsLos = spell.effectType === 'damage' && !hasLos;
                   return (
                     <button
                       key={spell.id}
                       type="button"
                       className="btn"
                       disabled={
-                        (activeMember?.sp.current ?? 0) < spell.spCost || needsFacing
+                        (activeMember?.sp.current ?? 0) < spell.spCost ||
+                        needsFacing ||
+                        needsLos
                       }
-                      title={needsFacing ? '必須面向敵人才能施放攻擊法術' : undefined}
+                      title={
+                        needsLos
+                          ? `視線受${blockedLabel}阻擋`
+                          : needsFacing
+                            ? '必須面向敵人才能施放攻擊法術'
+                            : undefined
+                      }
                       onClick={() => {
                         onCastSpell(spell.id);
                         setShowSpells(false);
