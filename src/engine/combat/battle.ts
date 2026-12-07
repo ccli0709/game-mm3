@@ -1,5 +1,6 @@
 import {
   calculatePhysicalDamage,
+  getEffectiveWeaponStats,
   rollInitiative,
   type Database,
   type ElementType,
@@ -169,21 +170,22 @@ export function buildTurnQueue(
   return actors.sort((a, b) => b.initiative - a.initiative);
 }
 
-/** 取得角色目前裝備的武器（優先判斷遠距或近戰） */
+/** 取得角色目前裝備的武器（優先判斷遠距或近戰，含材質與元素附魔） */
 export function getEquippedWeaponDamage(
   member: PartyMember,
   db: Database,
   mode: 'melee' | 'ranged',
-): { hasWeapon: boolean; damage: number } {
+): { hasWeapon: boolean; damage: number; isMagical: boolean } {
   const targetType = mode === 'ranged' ? 'weapon_ranged' : 'weapon_melee';
   for (const slot of member.inventory) {
     if (!slot.equipped) continue;
     const item = db.items.find((i) => i.id === slot.itemId);
     if (item && item.type === targetType) {
-      return { hasWeapon: true, damage: item.damage ?? 4 };
+      const stats = getEffectiveWeaponStats(item);
+      return { hasWeapon: true, damage: stats.damage, isMagical: stats.isMagical };
     }
   }
-  return { hasWeapon: false, damage: mode === 'melee' ? 2 : 0 };
+  return { hasWeapon: false, damage: mode === 'melee' ? 2 : 0, isMagical: false };
 }
 
 /** 執行我方角色攻擊（隨機挑選存活敵人作為目標） */
@@ -205,12 +207,12 @@ export function performPartyAttack(
     };
   }
 
-  if (enemy.physicalImmune) {
+  if (enemy.physicalImmune && !weapon.isMagical) {
     return {
       ...combat,
       logs: [
         ...combat.logs,
-        `${member.name} 的物理攻擊對物理免疫的 ${enemy.name} 無效！（請改用法術攻擊）`,
+        `${member.name} 的物理攻擊對物理免疫的 ${enemy.name} 無效！（請改用法術或附魔武器）`,
       ],
       recentFx: [
         ...combat.recentFx.slice(-5),

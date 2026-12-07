@@ -71,6 +71,7 @@ export const ItemTypeSchema = z.enum([
   'shield',
   'accessory',
   'consumable',
+  'scroll',
   'quest_key',
 ]);
 
@@ -88,6 +89,10 @@ export const ItemDefSchema = z.object({
   healHp: z.number().int().min(0).optional(),
   healSp: z.number().int().min(0).optional(),
   maxDurability: z.number().int().min(1).optional(),
+  material: z.string().optional(),
+  elementEnchant: ElementTypeSchema.optional(),
+  elementDamage: z.number().int().min(0).optional(),
+  scrollSpellId: z.string().optional(),
 });
 
 /** 怪物定義 */

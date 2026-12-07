@@ -282,7 +282,15 @@ export function CombatOverlay({
         </div>
 
         {combat.result === 'ongoing' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              alignSelf: 'end',
+              justifyContent: 'flex-end',
+            }}
+          >
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button
                 type="button"
@@ -352,7 +360,7 @@ export function CombatOverlay({
             )}
           </div>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-end', alignSelf: 'end' }}>
             <button
               type="button"
               className="btn btn-primary"

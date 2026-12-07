@@ -190,14 +190,14 @@ export function PartyCharacterModal({
                           </div>
                         </div>
                         <div style={{ display: 'flex', gap: 4 }}>
-                          {item.type === 'consumable' ? (
+                          {item.type === 'consumable' || item.type === 'scroll' ? (
                             <button
                               type="button"
                               className="btn btn-primary"
                               style={{ padding: '2px 8px', fontSize: 11 }}
                               onClick={() => onUseItem(member.id, idx)}
                             >
-                              使用
+                              {item.type === 'scroll' ? '使用卷軸' : '使用'}
                             </button>
                           ) : item.type !== 'quest_key' ? (
                             <button

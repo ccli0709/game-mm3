@@ -64,4 +64,11 @@ export const SaveStateSchema = z.object({
       facing: FacingSchema,
     })
     .optional(),
+  activeBuffs: z
+    .object({
+      light: z.boolean().default(false),
+      levitate: z.boolean().default(false),
+      walkOnWater: z.boolean().default(false),
+    })
+    .optional(),
 });

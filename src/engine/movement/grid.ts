@@ -46,21 +46,22 @@ export interface MoveResult {
   blockedReason?: string;
 }
 
-/** 嘗試往指定絕對方位移動一格（檢查邊界、雙向牆面與地形技能） */
+/** 嘗試往指定絕對方位移動一格（檢查邊界、雙向牆面、水域與地形技能） */
 export function tryMoveInDirection(
   map: MapData,
   from: Position,
   moveDir: Facing,
   party: PartyMember[],
+  options?: { walkOnWater?: boolean; etherealize?: boolean },
 ): MoveResult {
   const currentTile = map.tiles[from.y]?.[from.x];
   if (!currentTile) {
     return { moved: false, position: from, blockedReason: '座標無效' };
   }
 
-  // 1. 檢查出發格的出邊
+  // 1. 檢查出發格的出邊（穿透術可穿過單面牆壁）
   const outEdge = currentTile.edges[moveDir];
-  if (isEdgeBlocked(outEdge)) {
+  if (isEdgeBlocked(outEdge) && !options?.etherealize) {
     return {
       moved: false,
       position: from,
@@ -81,7 +82,7 @@ export function tryMoveInDirection(
 
   // 3. 檢查目標格的入邊
   const inEdge = targetTile.edges[OPPOSITE_EDGE[moveDir]];
-  if (isEdgeBlocked(inEdge)) {
+  if (isEdgeBlocked(inEdge) && !options?.etherealize) {
     return {
       moved: false,
       position: from,
@@ -89,7 +90,16 @@ export function tryMoveInDirection(
     };
   }
 
-  // 4. 檢查地形所需技能
+  // 4. 水域地形檢查（需「水上飄」法術）
+  if (targetTile.floorType === 'water' && !options?.walkOnWater) {
+    return {
+      moved: false,
+      position: from,
+      blockedReason: '前方為深水海域，需施放「水上飄」才可通行！',
+    };
+  }
+
+  // 5. 檢查地形所需技能
   if (targetTile.requiredSkillId) {
     const hasSkill = party.some(
       (m) => m.status !== 'dead' && m.skillIds.includes(targetTile.requiredSkillId!),

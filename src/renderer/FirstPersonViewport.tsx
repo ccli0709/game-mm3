@@ -10,6 +10,7 @@ interface FirstPersonViewportProps {
   events: EventData[];
   defeatedSpawnIds: string[];
   bumpEvent?: { id: number; dir: Facing } | null;
+  lightBoost?: boolean;
 }
 
 const TILE_SIZE = 2;
@@ -44,6 +45,7 @@ export function FirstPersonViewport({
   events,
   defeatedSpawnIds,
   bumpEvent,
+  lightBoost = false,
 }: FirstPersonViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const targetPosRef = useRef(new THREE.Vector3());
@@ -122,10 +124,18 @@ export function FirstPersonViewport({
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // 燈光
-    const ambient = new THREE.AmbientLight(0xffffff, map.ambientLight * 0.85);
+    // 燈光（照明術會強化環境與火炬亮度）
+    const lightMult = lightBoost ? 1.45 : 1;
+    const ambient = new THREE.AmbientLight(
+      0xffffff,
+      Math.min(1.5, map.ambientLight * 0.85 * lightMult),
+    );
     scene.add(ambient);
-    const pointLight = new THREE.PointLight(0xffe6b3, isDungeon ? 1.2 : 0.4, 12);
+    const pointLight = new THREE.PointLight(
+      0xffe6b3,
+      (isDungeon ? 1.2 : 0.4) * lightMult,
+      lightBoost ? 22 : 12,
+    );
     scene.add(pointLight);
 
     // 建置地磚與四向牆面
@@ -285,7 +295,7 @@ export function FirstPersonViewport({
       createdMaterials.forEach((m) => m.dispose());
       renderer.dispose();
     };
-  }, [map, monsters, events, defeatedSpawnIds]);
+  }, [map, monsters, events, defeatedSpawnIds, lightBoost]);
 
   return (
     <div

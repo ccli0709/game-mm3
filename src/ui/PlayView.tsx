@@ -177,6 +177,7 @@ export function PlayView() {
           events={project.events}
           defeatedSpawnIds={defeatedSpawnIds}
           bumpEvent={bumpEvent}
+          lightBoost={Boolean(save.activeBuffs?.light)}
         />
 
         {systemMessage && !combat && dialogQueue.length === 0 && (
@@ -289,6 +290,28 @@ export function PlayView() {
             <strong style={{ color: '#38bdf8' }}>{save.bank?.gems ?? 0}</strong>
           </span>
         </div>
+
+        {(save.activeBuffs?.light ||
+          save.activeBuffs?.levitate ||
+          save.activeBuffs?.walkOnWater) && (
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', fontSize: 11 }}>
+            {save.activeBuffs.light && (
+              <span className="panel-box" style={{ padding: '2px 6px', color: '#fde047' }}>
+                照明中
+              </span>
+            )}
+            {save.activeBuffs.levitate && (
+              <span className="panel-box" style={{ padding: '2px 6px', color: '#38bdf8' }}>
+                飄浮中
+              </span>
+            )}
+            {save.activeBuffs.walkOnWater && (
+              <span className="panel-box" style={{ padding: '2px 6px', color: '#60a5fa' }}>
+                水上飄
+              </span>
+            )}
+          </div>
+        )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>

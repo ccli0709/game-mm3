@@ -24,6 +24,7 @@ import {
   createCombatState,
   executeEventActions,
   findMatchingEvents,
+  getForwardDelta,
   isFacingTarget,
   performEnemyTurn,
   performPartyAttack,
@@ -562,7 +563,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (!map) return;
 
     const moveFacing = resolveMoveFacing(save.position.facing, dir);
-    const result = tryMoveInDirection(map, save.position, moveFacing, save.party);
+    const result = tryMoveInDirection(map, save.position, moveFacing, save.party, {
+      walkOnWater: Boolean(save.activeBuffs?.walkOnWater),
+    });
     if (!result.moved) {
       set({
         systemMessage: result.blockedReason ?? '無法前進。',
@@ -660,24 +663,28 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       result.position.y,
     );
 
-    // 檢查踩入陷阱地格傷害
+    // 檢查踩入陷阱地格傷害（飄浮術可免疫）
     let trapMsg: string | null = null;
     const steppedTile = map.tiles[result.position.y]?.[result.position.x];
     if (steppedTile?.damageOnStep && steppedTile.damageOnStep > 0) {
-      const dmg = steppedTile.damageOnStep;
-      nextSave = {
-        ...nextSave,
-        party: nextSave.party.map((m) => {
-          if (m.hp.current <= 0) return m;
-          const hp = Math.max(0, m.hp.current - dmg);
-          return {
-            ...m,
-            hp: { ...m.hp, current: hp },
-            status: hp === 0 ? ('unconscious' as const) : m.status,
-          };
-        }),
-      };
-      trapMsg = `踩中陷阱！全隊受到 ${dmg} 點傷害！`;
+      if (save.activeBuffs?.levitate) {
+        trapMsg = '飄浮術讓你安全飛越了地面陷阱！';
+      } else {
+        const dmg = steppedTile.damageOnStep;
+        nextSave = {
+          ...nextSave,
+          party: nextSave.party.map((m) => {
+            if (m.hp.current <= 0) return m;
+            const hp = Math.max(0, m.hp.current - dmg);
+            return {
+              ...m,
+              hp: { ...m.hp, current: hp },
+              status: hp === 0 ? ('unconscious' as const) : m.status,
+            };
+          }),
+        };
+        trapMsg = `踩中陷阱！全隊受到 ${dmg} 點傷害！`;
+      }
     }
 
     const res = runEventQueue(
@@ -1612,7 +1619,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const classDef = project.database.classes.find((c) => c.id === member.classId);
     if (!itemDef || !classDef) return;
 
-    if (itemDef.type === 'consumable' || itemDef.type === 'quest_key') {
+    if (itemDef.type === 'consumable' || itemDef.type === 'quest_key' || itemDef.type === 'scroll') {
       set({ systemMessage: `「${itemDef.name}」無法裝備。` });
       return;
     }
@@ -1641,7 +1648,37 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const slot = member?.inventory[slotIndex];
     if (!member || !slot) return;
     const itemDef = project.database.items.find((i) => i.id === slot.itemId);
-    if (!itemDef || itemDef.type !== 'consumable') return;
+    if (!itemDef) return;
+
+    if (itemDef.type === 'scroll' && itemDef.scrollSpellId) {
+      const spellId = itemDef.scrollSpellId;
+      // 消耗卷軸並免費施放一次對應法術
+      const nextParty = save.party.map((m) =>
+        m.id === memberId
+          ? {
+              ...m,
+              inventory: m.inventory.filter((_, idx) => idx !== slotIndex),
+              sp: { ...m.sp, current: m.sp.current + 99 },
+            }
+          : m,
+      );
+      set({ save: { ...save, party: nextParty } });
+      get().castOutOfCombatSpell(memberId, spellId);
+      const after = get().save;
+      set({
+        save: {
+          ...after,
+          party: after.party.map((m) =>
+            m.id === memberId
+              ? { ...m, sp: { ...m.sp, current: Math.min(m.sp.max, member.sp.current) } }
+              : m,
+          ),
+        },
+      });
+      return;
+    }
+
+    if (itemDef.type !== 'consumable') return;
 
     const healHp = itemDef.healHp ?? 0;
     const healSp = itemDef.healSp ?? 0;
@@ -1708,6 +1745,141 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         save: { ...save, party: spendSp(save.party) },
         wizardEyeActive: true,
         systemMessage: '施放「巫師之眼」！小地圖已顯示附近怪物與暗門。',
+      });
+      return;
+    }
+
+    if (spell.id === 'light') {
+      set({
+        save: {
+          ...save,
+          party: spendSp(save.party),
+          activeBuffs: {
+            light: true,
+            levitate: save.activeBuffs?.levitate ?? false,
+            walkOnWater: save.activeBuffs?.walkOnWater ?? false,
+          },
+        },
+        systemMessage: '施放「照明術」！周圍視野變得更加明亮。',
+      });
+      return;
+    }
+
+    if (spell.id === 'levitate') {
+      set({
+        save: {
+          ...save,
+          party: spendSp(save.party),
+          activeBuffs: {
+            light: save.activeBuffs?.light ?? false,
+            levitate: true,
+            walkOnWater: save.activeBuffs?.walkOnWater ?? false,
+          },
+        },
+        systemMessage: '施放「飄浮術」！隊伍將免疫地面陷阱傷害。',
+      });
+      return;
+    }
+
+    if (spell.id === 'walk_on_water') {
+      set({
+        save: {
+          ...save,
+          party: spendSp(save.party),
+          activeBuffs: {
+            light: save.activeBuffs?.light ?? false,
+            levitate: save.activeBuffs?.levitate ?? false,
+            walkOnWater: true,
+          },
+        },
+        systemMessage: '施放「水上飄」！隊伍現在可以跨越水域。',
+      });
+      return;
+    }
+
+    if (spell.id === 'town_portal') {
+      const startMap = project.maps.find((m) => m.id === project.meta.startMapId);
+      const startPos = project.meta.startPosition;
+      const explored = startMap
+        ? computeExploredTiles(
+            startMap,
+            startPos,
+            startPos.facing,
+            save.exploredTiles[startMap.id] ?? [],
+          )
+        : save.exploredTiles[project.meta.startMapId] ?? [];
+      set({
+        save: {
+          ...save,
+          party: spendSp(save.party),
+          mapId: project.meta.startMapId,
+          position: { ...startPos },
+          exploredTiles: {
+            ...save.exploredTiles,
+            [project.meta.startMapId]: explored,
+          },
+        },
+        systemMessage: `施放「城市傳送」！已返回「${startMap?.name ?? '起始城鎮'}」。`,
+      });
+      return;
+    }
+
+    if (spell.id === 'jump') {
+      const map = project.maps.find((m) => m.id === save.mapId);
+      if (!map) return;
+      const { dx, dy } = getForwardDelta(save.position.facing);
+      const tx = save.position.x + dx * 2;
+      const ty = save.position.y + dy * 2;
+      if (tx < 0 || tx >= map.width || ty < 0 || ty >= map.height) {
+        set({ systemMessage: '前方空間不足，無法跳躍！' });
+        return;
+      }
+      const explored = computeExploredTiles(
+        map,
+        { x: tx, y: ty },
+        save.position.facing,
+        save.exploredTiles[map.id] ?? [],
+      );
+      set({
+        save: {
+          ...save,
+          party: spendSp(save.party),
+          position: { ...save.position, x: tx, y: ty },
+          exploredTiles: { ...save.exploredTiles, [map.id]: explored },
+        },
+        systemMessage: `施放「跳躍術」！飛躍至 (${tx}, ${ty})。`,
+      });
+      return;
+    }
+
+    if (spell.id === 'etherealize') {
+      const map = project.maps.find((m) => m.id === save.mapId);
+      if (!map) return;
+      const res = tryMoveInDirection(
+        map,
+        save.position,
+        save.position.facing,
+        save.party,
+        { etherealize: true, walkOnWater: true },
+      );
+      if (!res.moved) {
+        set({ systemMessage: res.blockedReason ?? '無法穿透前方空間！' });
+        return;
+      }
+      const explored = computeExploredTiles(
+        map,
+        res.position,
+        save.position.facing,
+        save.exploredTiles[map.id] ?? [],
+      );
+      set({
+        save: {
+          ...save,
+          party: spendSp(save.party),
+          position: { ...save.position, ...res.position },
+          exploredTiles: { ...save.exploredTiles, [map.id]: explored },
+        },
+        systemMessage: '施放「穿透術」！隊伍穿過牆壁來到對側。',
       });
       return;
     }
