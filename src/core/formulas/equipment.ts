@@ -1,3 +1,4 @@
+import { getStatModifier } from './combat.ts';
 import type {
   AffixElementType,
   Database,
@@ -136,23 +137,53 @@ export function formatItemInstanceName(
   return parts.join('-');
 }
 
-/** 遊戲中產出裝備時隨機決定是否附加材質與元素前綴 */
+/** 遊戲中產出裝備時隨機決定是否附加材質與元素前綴（rarity 0~100 愈高則前綴機率與強度愈高） */
 export function rollItemAffixes(
   item: ItemDef,
   db: Database,
+  rarity = 30,
 ): { materialId?: string; elementId?: string } {
   if (!isAffixableEquipment(item)) return {};
-  const mats = db.materials.length > 0 ? db.materials : DEFAULT_MATERIALS;
-  const elems = db.elements;
+  const r = Math.min(100, Math.max(0, rarity)) / 100;
+  const exponent = 2.2 - 1.7 * r;
+
+  const mats = [...(db.materials.length > 0 ? db.materials : DEFAULT_MATERIALS)].sort(
+    (a, b) => a.dmgMod + a.acMod - (b.dmgMod + b.acMod),
+  );
+  const elems = [...db.elements].sort(
+    (a, b) => a.tier * 100 + a.damageBonus - (b.tier * 100 + b.damageBonus),
+  );
+
+  const matChance = 0.45 + 0.55 * r;
+  const elemChance = 0.2 + 0.7 * r;
+
   const materialId =
-    mats.length > 0 && Math.random() < 0.6
-      ? mats[Math.floor(Math.random() * mats.length)].id
+    mats.length > 0 && Math.random() < matChance
+      ? mats[Math.min(mats.length - 1, Math.floor(Math.pow(Math.random(), exponent) * mats.length))].id
       : undefined;
   const elementId =
-    elems.length > 0 && Math.random() < 0.4
-      ? elems[Math.floor(Math.random() * elems.length)].id
+    elems.length > 0 && Math.random() < elemChance
+      ? elems[Math.min(elems.length - 1, Math.floor(Math.pow(Math.random(), exponent) * elems.length))].id
       : undefined;
   return { materialId, elementId };
+}
+
+/** 從資料庫非任務道具中隨機抽選一件物品並依稀有度附加前綴 */
+export function rollRandomDatabaseItem(
+  db: Database,
+  rarity = 30,
+): { item: ItemDef; slot: InventorySlot } | null {
+  const pool = db.items.filter((i) => i.type !== 'quest_key');
+  if (pool.length === 0) return null;
+  const item = pool[Math.floor(Math.random() * pool.length)];
+  const affixes = rollItemAffixes(item, db, rarity);
+  const slot: InventorySlot = {
+    itemId: item.id,
+    equipped: false,
+    durability: isDurableEquipment(item) ? getItemMaxDurability(item) : undefined,
+    ...affixes,
+  };
+  return { item, slot };
 }
 
 /** 計算裝備（含材質與元素附魔）的有效武器傷害與是否具魔法破防 */
@@ -259,4 +290,55 @@ export function getMemberEffectiveResistances(
     }
   }
   return res;
+}
+
+/** 計算角色結合主屬性與有效裝備後的綜合戰鬥數值 */
+export function getMemberCombatSummary(
+  member: PartyMember,
+  db: Database,
+  enableDurability: boolean,
+): {
+  meleeDamage: number;
+  rangedDamage: number | null;
+  hitBonus: number;
+  isMagical: boolean;
+  totalAc: number;
+} {
+  let meleeWeaponDmg = 2; // 空手預設傷害
+  let meleeHitMod = 0;
+  let meleeMagical = false;
+  let rangedWeaponDmg: number | null = null;
+  let rangedHitMod = 0;
+  let rangedMagical = false;
+
+  for (const slot of member.inventory) {
+    if (!slot.equipped) continue;
+    const item = db.items.find((i) => i.id === slot.itemId);
+    if (!item || isSlotBroken(slot, item, enableDurability)) continue;
+    if (item.type === 'weapon_melee') {
+      const stats = getEffectiveWeaponStats(item, slot, db);
+      const mat = resolveMaterial(slot.materialId ?? item.material, db);
+      meleeWeaponDmg = stats.damage;
+      meleeHitMod = mat?.hitMod ?? 0;
+      meleeMagical = stats.isMagical;
+    } else if (item.type === 'weapon_ranged') {
+      const stats = getEffectiveWeaponStats(item, slot, db);
+      const mat = resolveMaterial(slot.materialId ?? item.material, db);
+      rangedWeaponDmg = stats.damage;
+      rangedHitMod = mat?.hitMod ?? 0;
+      rangedMagical = stats.isMagical;
+    }
+  }
+
+  const mightMod = getStatModifier(member.stats.might);
+  const accMod = getStatModifier(member.stats.accuracy);
+
+  return {
+    meleeDamage: Math.max(1, meleeWeaponDmg + mightMod),
+    rangedDamage:
+      rangedWeaponDmg !== null ? Math.max(1, rangedWeaponDmg + accMod) : null,
+    hitBonus: accMod + meleeHitMod + rangedHitMod,
+    isMagical: meleeMagical || rangedMagical,
+    totalAc: getMemberEffectiveArmorBonus(member, db, enableDurability),
+  };
 }

@@ -9981,6 +9981,31 @@
           "initialDistance": 1
         }
       ]
+    },
+    {
+      "id": "evt_1796659128853",
+      "name": "事件 (8, 10)",
+      "mapId": "town_fountain",
+      "x": 8,
+      "y": 10,
+      "trigger": "on_interact",
+      "repeatable": false,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "show_dialog",
+          "speaker": "系統",
+          "text": "勇者們，這裡有一些裝備要送給你們。"
+        },
+        {
+          "type": "give_random_items",
+          "minCount": 3,
+          "maxCount": 5,
+          "rarity": 30
+        }
+      ],
+      "spriteAssetId": "npc_villager_female"
     }
   ],
   "quests": [

@@ -561,6 +561,14 @@ export function EventBlockEditor({
                             itemId: project.database.items[0]?.id ?? 'healing_potion',
                           };
                           break;
+                        case 'give_random_items':
+                          next = {
+                            type: 'give_random_items',
+                            minCount: 1,
+                            maxCount: 3,
+                            rarity: 30,
+                          };
+                          break;
                         case 'modify_gold':
                           next = { type: 'modify_gold', amount: 50 };
                           break;
@@ -641,6 +649,7 @@ export function EventBlockEditor({
                     <option value="show_dialog">顯示對話 / 旁白</option>
                     <option value="set_flag">設定旗標 (Flag)</option>
                     <option value="give_item">給予道具</option>
+                    <option value="give_random_items">隨機得到物品</option>
                     <option value="modify_gold">增減金幣</option>
                     <option value="modify_gems">增減寶石</option>
                     <option value="teleport">傳送至地圖座標</option>
@@ -782,6 +791,92 @@ export function EventBlockEditor({
                       </option>
                     ))}
                   </select>
+                )}
+
+                {act.type === 'give_random_items' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11 }}>
+                      <span style={{ color: '#9aa3b2' }}>數量範圍</span>
+                      <input
+                        type="number"
+                        min={1}
+                        value={act.minCount}
+                        onChange={(e) => {
+                          const minCount = Math.max(1, Number(e.target.value) || 1);
+                          const nextActs = [...evt.actions];
+                          nextActs[idx] = {
+                            ...act,
+                            minCount,
+                            maxCount: Math.max(minCount, act.maxCount),
+                          };
+                          updateEvent({ ...evt, actions: nextActs });
+                        }}
+                        style={{
+                          width: 48,
+                          background: '#171b24',
+                          color: '#e6e2d8',
+                          border: '1px solid #2d3548',
+                          borderRadius: 4,
+                          fontSize: 11,
+                          padding: '2px 4px',
+                        }}
+                      />
+                      <span style={{ color: '#9aa3b2' }}>~</span>
+                      <input
+                        type="number"
+                        min={act.minCount}
+                        value={act.maxCount}
+                        onChange={(e) => {
+                          const maxCount = Math.max(
+                            act.minCount,
+                            Number(e.target.value) || act.minCount,
+                          );
+                          const nextActs = [...evt.actions];
+                          nextActs[idx] = { ...act, maxCount };
+                          updateEvent({ ...evt, actions: nextActs });
+                        }}
+                        style={{
+                          width: 48,
+                          background: '#171b24',
+                          color: '#e6e2d8',
+                          border: '1px solid #2d3548',
+                          borderRadius: 4,
+                          fontSize: 11,
+                          padding: '2px 4px',
+                        }}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11 }}>
+                      <span style={{ color: '#9aa3b2' }}>掉落稀有度 (0~100)</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={act.rarity}
+                        onChange={(e) => {
+                          const rarity = Math.min(
+                            100,
+                            Math.max(0, Number(e.target.value) || 0),
+                          );
+                          const nextActs = [...evt.actions];
+                          nextActs[idx] = { ...act, rarity };
+                          updateEvent({ ...evt, actions: nextActs });
+                        }}
+                        style={{
+                          width: 56,
+                          background: '#171b24',
+                          color: '#e6e2d8',
+                          border: '1px solid #2d3548',
+                          borderRadius: 4,
+                          fontSize: 11,
+                          padding: '2px 4px',
+                        }}
+                      />
+                      <span style={{ color: '#64748b', fontSize: 10 }}>
+                        愈高前綴愈強
+                      </span>
+                    </div>
+                  </div>
                 )}
 
                 {(act.type === 'modify_gold' || act.type === 'modify_gems') && (

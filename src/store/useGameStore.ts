@@ -342,6 +342,7 @@ function runEventQueue(
   pendingPassword: PendingPasswordPrompt | null;
   openShopId: string | null;
   combat: CombatState | null;
+  systemMessage: string | null;
 } {
   let nextSave = initialSave;
   let nextMaps = [...initialProject.maps];
@@ -349,11 +350,20 @@ function runEventQueue(
   let pendingPassword: PendingPasswordPrompt | null = null;
   let openShopId: string | null = null;
   let combat: CombatState | null = null;
+  const messages: string[] = [];
 
   for (let i = 0; i < queue.length; i++) {
     const item = queue[i];
-    const effect = executeEventActions(item.eventId, item.actions, nextSave);
+    const effect = executeEventActions(
+      item.eventId,
+      item.actions,
+      nextSave,
+      initialProject.database,
+    );
     nextSave = effect.nextSave;
+    if (effect.systemMessages.length > 0) {
+      messages.push(...effect.systemMessages);
+    }
     nextMaps = applyMapEffects(
       nextMaps,
       effect.edgeUpdates,
@@ -389,6 +399,7 @@ function runEventQueue(
         pendingPassword,
         openShopId,
         combat,
+        systemMessage: messages.length > 0 ? messages.join(' ') : null,
       };
     }
   }
@@ -402,6 +413,7 @@ function runEventQueue(
     pendingPassword,
     openShopId,
     combat,
+    systemMessage: messages.length > 0 ? messages.join(' ') : null,
   };
 }
 
@@ -775,7 +787,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       pendingPassword: res.pendingPassword,
       activeShopId: res.openShopId,
       combat: res.combat,
-      systemMessage: trapMsg,
+      systemMessage: trapMsg ?? res.systemMessage,
     });
   },
 
@@ -839,7 +851,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       pendingPassword: res.pendingPassword,
       activeShopId: res.openShopId,
       combat: res.combat,
-      systemMessage: null,
+      systemMessage: res.systemMessage,
     });
   },
 
@@ -976,6 +988,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       pendingPassword: res.pendingPassword,
       activeShopId: res.openShopId,
       combat: res.combat,
+      systemMessage: res.systemMessage,
     });
   },
 
@@ -1814,17 +1827,47 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return;
     }
 
+    const equipLimits: Partial<Record<ItemDef['type'], number>> = {
+      weapon_melee: 1,
+      weapon_ranged: 1,
+      armor: 1,
+      shield: 1,
+      accessory: 3,
+    };
+    const limit = equipLimits[itemDef.type] ?? 1;
+    const sameTypeEquippedIdxs = member.inventory
+      .map((s, idx) => {
+        if (!s.equipped) return -1;
+        const def = project.database.items.find((i) => i.id === s.itemId);
+        return def?.type === itemDef.type ? idx : -1;
+      })
+      .filter((idx) => idx !== -1);
+
+    if (!slot.equipped && limit > 1 && sameTypeEquippedIdxs.length >= limit) {
+      set({
+        systemMessage: `${member.name} 的此類裝備已達上限（最多同時裝備 ${limit} 項），請先卸下其中一項！`,
+      });
+      return;
+    }
+
+    const autoUnequipSet =
+      !slot.equipped && limit === 1 && sameTypeEquippedIdxs.length >= 1
+        ? new Set(sameTypeEquippedIdxs)
+        : null;
+
     const nextParty = save.party.map((m) => {
       if (m.id !== memberId) return m;
-      const nextInv = m.inventory.map((s, idx) =>
-        idx === slotIndex ? { ...s, equipped: !s.equipped } : s,
-      );
+      const nextInv = m.inventory.map((s, idx) => {
+        if (idx === slotIndex) return { ...s, equipped: !s.equipped };
+        if (autoUnequipSet?.has(idx)) return { ...s, equipped: false };
+        return s;
+      });
       return { ...m, inventory: nextInv };
     });
 
     set({
       save: { ...save, party: nextParty },
-      systemMessage: `${member.name} ${slot.equipped ? '卸下了' : '裝備了'}「${formatItemInstanceName(itemDef, slot, project.database)}」。`,
+      systemMessage: `${member.name} ${slot.equipped ? '卸下了' : autoUnequipSet ? '替換裝備了' : '裝備了'}「${formatItemInstanceName(itemDef, slot, project.database)}」。`,
     });
   },
 

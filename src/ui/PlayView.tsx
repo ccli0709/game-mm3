@@ -408,6 +408,7 @@ export function PlayView() {
             database={project.database}
             save={save}
             enableDurability={project.meta.rules.enableDurability}
+            onSelectMember={setSelectedMemberId}
             onToggleEquip={toggleEquipItem}
             onUseItem={useInventoryItem}
             onDropItem={dropInventoryItem}

@@ -1,11 +1,14 @@
-import type {
-  Action,
-  Condition,
-  EdgeType,
-  EventData,
-  Facing,
-  SaveState,
-  TriggerType,
+import {
+  formatItemInstanceName,
+  rollRandomDatabaseItem,
+  type Action,
+  type Condition,
+  type Database,
+  type EdgeType,
+  type EventData,
+  type Facing,
+  type SaveState,
+  type TriggerType,
 } from '../../core/index.ts';
 
 /** 尋找指定座標與觸發器符合的事件 */
@@ -99,6 +102,7 @@ export interface TileDamageUpdate {
 
 export interface EventExecutionEffect {
   dialogQueue: Array<{ speaker?: string; text: string }>;
+  systemMessages: string[];
   combatRequest?: { monsterIds: string[]; initialDistance: number };
   edgeUpdates: EdgeUpdate[];
   tileDamageUpdates: TileDamageUpdate[];
@@ -114,6 +118,7 @@ export function executeEventActions(
   eventId: string,
   actions: Action[],
   save: SaveState,
+  db?: Database,
 ): EventExecutionEffect {
   let nextSave: SaveState = {
     ...save,
@@ -125,6 +130,7 @@ export function executeEventActions(
   };
 
   const dialogQueue: Array<{ speaker?: string; text: string }> = [];
+  const systemMessages: string[] = [];
   const edgeUpdates: EdgeUpdate[] = [];
   const tileDamageUpdates: TileDamageUpdate[] = [];
   let combatRequest: { monsterIds: string[]; initialDistance: number } | undefined;
@@ -141,6 +147,7 @@ export function executeEventActions(
         remainingActions = actions.slice(i + 1);
         return {
           dialogQueue,
+          systemMessages,
           combatRequest,
           edgeUpdates,
           tileDamageUpdates,
@@ -157,6 +164,27 @@ export function executeEventActions(
         const receiver = nextSave.party.find((m) => m.inventory.length < 18);
         if (receiver) {
           receiver.inventory.push({ itemId: action.itemId, equipped: false });
+        }
+        break;
+      }
+      case 'give_random_items': {
+        if (!db) break;
+        const min = Math.max(1, action.minCount);
+        const max = Math.max(min, action.maxCount);
+        const count = min + Math.floor(Math.random() * (max - min + 1));
+        const gainedNames: string[] = [];
+        for (let k = 0; k < count; k++) {
+          const receiver = nextSave.party.find((m) => m.inventory.length < 18);
+          if (!receiver) break;
+          const rolled = rollRandomDatabaseItem(db, action.rarity);
+          if (!rolled) break;
+          receiver.inventory.push(rolled.slot);
+          gainedNames.push(formatItemInstanceName(rolled.item, rolled.slot, db));
+        }
+        if (gainedNames.length > 0) {
+          systemMessages.push(`獲得隨機物品：${gainedNames.join('、')}！`);
+        } else {
+          systemMessages.push('隊伍背包已滿，無法拾取更多物品！');
         }
         break;
       }
@@ -248,6 +276,7 @@ export function executeEventActions(
 
   return {
     dialogQueue,
+    systemMessages,
     combatRequest,
     edgeUpdates,
     tileDamageUpdates,

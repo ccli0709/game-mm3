@@ -66,6 +66,12 @@ export const ActionSchema = z.discriminatedUnion('type', [
     itemId: z.string().min(1),
   }),
   z.object({
+    type: z.literal('give_random_items'),
+    minCount: z.number().int().min(1).default(1),
+    maxCount: z.number().int().min(1).default(3),
+    rarity: z.number().int().min(0).max(100).default(30),
+  }),
+  z.object({
     type: z.literal('remove_item'),
     itemId: z.string().min(1),
   }),
