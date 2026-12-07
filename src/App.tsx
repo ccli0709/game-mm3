@@ -16,7 +16,7 @@ export function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-title">
-          {zhTW.app.title} — {project.meta.title}
+          {zhTW.app.title}：{project.meta.title}
         </div>
         <div className="topbar-actions">
           <button

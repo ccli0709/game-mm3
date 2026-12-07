@@ -12,6 +12,8 @@ export const InventorySlotSchema = z.object({
   itemId: z.string().min(1),
   equipped: z.boolean().default(false),
   durability: z.number().int().min(0).optional(),
+  materialId: z.string().optional(),
+  elementId: z.string().optional(),
 });
 
 /** 隊伍成員實例 */

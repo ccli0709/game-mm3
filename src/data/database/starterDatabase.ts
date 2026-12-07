@@ -1,4 +1,8 @@
-import type { Database } from '../../core/index.ts';
+import {
+  DEFAULT_MATERIALS,
+  generateFiveTierElements,
+  type Database,
+} from '../../core/index.ts';
 
 /** 預設繁體中文遊戲資料庫（2 種族、4 職業、基礎法術/道具/怪物） */
 export const starterDatabase: Database = {
@@ -153,6 +157,7 @@ export const starterDatabase: Database = {
       effectType: 'damage',
       power: 14,
       rangeRequired: true,
+      elementAffixId: 'magic_1',
     },
     {
       id: 'fireball',
@@ -165,6 +170,20 @@ export const starterDatabase: Database = {
       effectType: 'damage',
       power: 18,
       rangeRequired: true,
+      elementAffixId: 'fire_3',
+    },
+    {
+      id: 'elemental_ward',
+      name: '元素護衛',
+      description: '依關聯元素強化全隊對應元素抗力。',
+      school: 'divine',
+      level: 2,
+      spCost: 5,
+      target: 'all_allies',
+      effectType: 'buff',
+      power: 15,
+      rangeRequired: false,
+      elementAffixId: 'fire_2',
     },
     {
       id: 'first_aid',
@@ -303,7 +322,7 @@ export const starterDatabase: Database = {
   items: [
     {
       id: 'iron_sword',
-      name: '精鐵長劍',
+      name: '長劍',
       description: '標準的近戰單手劍。',
       type: 'weapon_melee',
       iconAssetId: 'item_sword',
@@ -311,8 +330,17 @@ export const starterDatabase: Database = {
       damage: 8,
     },
     {
+      id: 'dagger',
+      name: '匕首',
+      description: '輕巧靈活的短刃武器。',
+      type: 'weapon_melee',
+      iconAssetId: 'item_sword',
+      price: 25,
+      damage: 5,
+    },
+    {
       id: 'oak_bow',
-      name: '橡木長弓',
+      name: '長弓',
       description: '可在遠距戰鬥階段射擊敵人的長弓。',
       type: 'weapon_ranged',
       iconAssetId: 'item_bow',
@@ -321,8 +349,8 @@ export const starterDatabase: Database = {
     },
     {
       id: 'oak_staff',
-      name: '學徒法杖',
-      description: '施法者防身用的木杖。',
+      name: '法杖',
+      description: '施法者防身用的長杖。',
       type: 'weapon_melee',
       iconAssetId: 'item_staff',
       price: 30,
@@ -330,12 +358,30 @@ export const starterDatabase: Database = {
     },
     {
       id: 'leather_armor',
-      name: '硬化皮甲',
-      description: '輕便且實用的基礎護甲。',
+      name: '護甲',
+      description: '輕便且實用的基礎防具。',
       type: 'armor',
       iconAssetId: 'item_armor',
       price: 60,
       armorClass: 4,
+    },
+    {
+      id: 'wooden_shield',
+      name: '盾牌',
+      description: '可格擋敵人近戰與箭矢攻擊的防具。',
+      type: 'shield',
+      iconAssetId: 'item_armor',
+      price: 45,
+      armorClass: 3,
+    },
+    {
+      id: 'silver_ring',
+      name: '戒指',
+      description: '可附帶防護或元素抗力的飾品指環。',
+      type: 'accessory',
+      iconAssetId: 'item_key',
+      price: 80,
+      armorClass: 1,
     },
     {
       id: 'healing_potion',
@@ -364,15 +410,12 @@ export const starterDatabase: Database = {
     },
     {
       id: 'flame_sword',
-      name: '火焰鋼劍',
-      description: '鋼製並附帶烈焰魔力的長劍，可傷害物理免疫的幽靈。',
+      name: '闊劍',
+      description: '厚重鋒利的雙手長劍，搭配材質與附魔可發揮強大威力。',
       type: 'weapon_melee',
       iconAssetId: 'item_sword',
-      price: 350,
-      damage: 8,
-      material: 'steel',
-      elementEnchant: 'fire',
-      elementDamage: 6,
+      price: 160,
+      damage: 12,
     },
     {
       id: 'scroll_town_portal',
@@ -384,6 +427,8 @@ export const starterDatabase: Database = {
       scrollSpellId: 'town_portal',
     },
   ],
+  materials: DEFAULT_MATERIALS,
+  elements: generateFiveTierElements(),
   monsters: [
     {
       id: 'goblin_scout',
@@ -492,8 +537,13 @@ export const starterDatabase: Database = {
       itemIds: [
         'iron_sword',
         'flame_sword',
+        'iron_sword',
+        'dagger',
+        'flame_sword',
         'oak_bow',
         'leather_armor',
+        'wooden_shield',
+        'silver_ring',
         'healing_potion',
         'scroll_town_portal',
         'crow_guild_pass',
@@ -526,6 +576,7 @@ export const starterDatabase: Database = {
       spellIds: [
         'magic_arrow',
         'fireball',
+        'elemental_ward',
         'first_aid',
         'group_heal',
         'cure_status',

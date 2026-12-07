@@ -1,7 +1,7 @@
 /** 繁體中文（zh-TW）介面字典 */
 export const zhTW = {
   app: {
-    title: '幻島歷險記：自訂引擎',
+    title: '幻島歷險記',
     playMode: '遊玩模式',
     editorMode: '後台編輯器',
     exportJson: '匯出專案 (.json)',

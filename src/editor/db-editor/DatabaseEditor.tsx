@@ -1,12 +1,18 @@
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import type {
-  ElementType,
-  ItemDef,
-  MonsterDef,
-  ProjectData,
-  SpellDef,
-  StatusCondition,
+import { ChevronDown, ChevronRight, Plus, Sparkles, Trash2 } from 'lucide-react';
+import {
+  DEFAULT_MAX_DURABILITY,
+  DEFAULT_MATERIALS,
+  generateFiveTierElements,
+  type AffixElementType,
+  type ElementAffixDef,
+  type ElementType,
+  type ItemDef,
+  type MaterialDef,
+  type MonsterDef,
+  type ProjectData,
+  type SpellDef,
+  type StatusCondition,
 } from '../../core/index.ts';
 import { AssetUploadPanel } from './AssetUploadPanel.tsx';
 
@@ -15,7 +21,26 @@ interface DatabaseEditorProps {
   onUpdateProject: (updater: (prev: ProjectData) => ProjectData) => void;
 }
 
-type DbTab = 'monsters' | 'items' | 'spells' | 'assets';
+type DbTab = 'monsters' | 'items' | 'spells' | 'materials' | 'elements' | 'assets';
+
+const AFFIX_ELEMENT_LABELS: Record<AffixElementType, string> = {
+  fire: '火 (fire)',
+  electric: '電 (electric)',
+  cold: '冷 (cold)',
+  acid: '酸毒 (acid)',
+  magic: '魔法 (magic)',
+};
+
+const ITEM_TYPE_OPTIONS: Array<{ value: ItemDef['type']; label: string }> = [
+  { value: 'weapon_melee', label: '近戰武器' },
+  { value: 'weapon_ranged', label: '遠距武器' },
+  { value: 'armor', label: '護甲' },
+  { value: 'shield', label: '盾牌' },
+  { value: 'accessory', label: '飾品' },
+  { value: 'consumable', label: '消耗品' },
+  { value: 'scroll', label: '法術卷軸' },
+  { value: 'quest_key', label: '任務關鍵道具' },
+];
 
 export function DatabaseEditor({
   project,
@@ -25,6 +50,9 @@ export function DatabaseEditor({
   const [selectedId, setSelectedId] = useState<string>(
     project.database.monsters[0]?.id ?? '',
   );
+  const [collapsedGroups, setCollapsedGroups] = useState<
+    Record<string, boolean>
+  >({});
 
   const switchTab = (nextTab: DbTab) => {
     setTab(nextTab);
@@ -32,6 +60,10 @@ export function DatabaseEditor({
       setSelectedId(project.database.monsters[0]?.id ?? '');
     } else if (nextTab === 'items') {
       setSelectedId(project.database.items[0]?.id ?? '');
+    } else if (nextTab === 'materials') {
+      setSelectedId(project.database.materials[0]?.id ?? '');
+    } else if (nextTab === 'elements') {
+      setSelectedId(project.database.elements[0]?.id ?? '');
     } else {
       setSelectedId(project.database.spells[0]?.id ?? '');
     }
@@ -43,6 +75,12 @@ export function DatabaseEditor({
   const selectedItem = project.database.items.find((i) => i.id === selectedId);
   const selectedSpell = project.database.spells.find(
     (s) => s.id === selectedId,
+  );
+  const selectedMaterial = project.database.materials.find(
+    (m) => m.id === selectedId,
+  );
+  const selectedElement = project.database.elements.find(
+    (e) => e.id === selectedId,
   );
 
   const addEntry = () => {
@@ -84,6 +122,39 @@ export function DatabaseEditor({
         ...prev,
         database: { ...prev.database, items: [...prev.database.items, entry] },
       }));
+    } else if (tab === 'materials') {
+      const entry: MaterialDef = {
+        id,
+        name: '新材質',
+        acMod: 1,
+        hitMod: 1,
+        dmgMod: 1,
+        priceMultiplier: 1.2,
+      };
+      onUpdateProject((prev) => ({
+        ...prev,
+        database: {
+          ...prev.database,
+          materials: [...prev.database.materials, entry],
+        },
+      }));
+    } else if (tab === 'elements') {
+      const entry: ElementAffixDef = {
+        id,
+        name: '新元素',
+        element: 'fire',
+        tier: 1,
+        damageBonus: 3,
+        resistanceBonus: 10,
+        priceMultiplier: 1.4,
+      };
+      onUpdateProject((prev) => ({
+        ...prev,
+        database: {
+          ...prev.database,
+          elements: [...prev.database.elements, entry],
+        },
+      }));
     } else {
       const entry: SpellDef = {
         id,
@@ -110,11 +181,15 @@ export function DatabaseEditor({
       ? project.database.monsters
       : tab === 'items'
         ? project.database.items
-        : project.database.spells;
+        : tab === 'materials'
+          ? project.database.materials
+          : tab === 'elements'
+            ? project.database.elements
+            : project.database.spells;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button
           type="button"
           className={`btn ${tab === 'monsters' ? 'btn-primary' : ''}`}
@@ -128,6 +203,20 @@ export function DatabaseEditor({
           onClick={() => switchTab('items')}
         >
           道具表（{project.database.items.length}）
+        </button>
+        <button
+          type="button"
+          className={`btn ${tab === 'materials' ? 'btn-primary' : ''}`}
+          onClick={() => switchTab('materials')}
+        >
+          材質表（{project.database.materials.length}）
+        </button>
+        <button
+          type="button"
+          className={`btn ${tab === 'elements' ? 'btn-primary' : ''}`}
+          onClick={() => switchTab('elements')}
+        >
+          元素表（{project.database.elements.length}）
         </button>
         <button
           type="button"
@@ -161,23 +250,115 @@ export function DatabaseEditor({
         }}
       >
         <div className="sidebar">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
             <strong style={{ fontSize: 12, color: '#d4af37' }}>項目清單</strong>
-            <button type="button" className="btn" onClick={addEntry}>
-              <Plus size={12} /> 新增
-            </button>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {tab === 'elements' && (
+                <button
+                  type="button"
+                  className="btn"
+                  title="依火/電/冷/酸毒/魔法各隨機生成 5 個等級"
+                  onClick={() => {
+                    const nextElements = generateFiveTierElements(true);
+                    onUpdateProject((prev) => ({
+                      ...prev,
+                      database: { ...prev.database, elements: nextElements },
+                    }));
+                    setSelectedId(nextElements[0]?.id ?? '');
+                  }}
+                >
+                  <Sparkles size={12} /> 隨機5級
+                </button>
+              )}
+              {tab === 'materials' && project.database.materials.length === 0 && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    onUpdateProject((prev) => ({
+                      ...prev,
+                      database: { ...prev.database, materials: DEFAULT_MATERIALS },
+                    }));
+                    setSelectedId(DEFAULT_MATERIALS[0]?.id ?? '');
+                  }}
+                >
+                  預設22種
+                </button>
+              )}
+              <button type="button" className="btn" onClick={addEntry}>
+                <Plus size={12} /> 新增
+              </button>
+            </div>
           </div>
-          {currentList.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              className={`btn ${entry.id === selectedId ? 'btn-primary' : ''}`}
-              style={{ justifyContent: 'flex-start' }}
-              onClick={() => setSelectedId(entry.id)}
-            >
-              {entry.name}
-            </button>
-          ))}
+          {tab === 'items' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {ITEM_TYPE_OPTIONS.map((cat) => {
+                const groupItems = project.database.items.filter(
+                  (i) => i.type === cat.value,
+                );
+                return (
+                  <TreeCategoryGroup
+                    key={cat.value}
+                    label={cat.label}
+                    items={groupItems.map((entry) => ({
+                      id: entry.id,
+                      label: entry.name,
+                    }))}
+                    selectedId={selectedId}
+                    collapsed={Boolean(collapsedGroups[`item_${cat.value}`])}
+                    onToggle={() =>
+                      setCollapsedGroups((prev) => ({
+                        ...prev,
+                        [`item_${cat.value}`]: !prev[`item_${cat.value}`],
+                      }))
+                    }
+                    onSelect={setSelectedId}
+                  />
+                );
+              })}
+            </div>
+          ) : tab === 'elements' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {(Object.keys(AFFIX_ELEMENT_LABELS) as AffixElementType[]).map(
+                (elemKey) => {
+                  const groupElements = project.database.elements
+                    .filter((e) => e.element === elemKey)
+                    .sort((a, b) => a.tier - b.tier);
+                  return (
+                    <TreeCategoryGroup
+                      key={elemKey}
+                      label={AFFIX_ELEMENT_LABELS[elemKey]}
+                      items={groupElements.map((entry) => ({
+                        id: entry.id,
+                        label: `${entry.name} (Lv.${entry.tier})`,
+                      }))}
+                      selectedId={selectedId}
+                      collapsed={Boolean(collapsedGroups[`elem_${elemKey}`])}
+                      onToggle={() =>
+                        setCollapsedGroups((prev) => ({
+                          ...prev,
+                          [`elem_${elemKey}`]: !prev[`elem_${elemKey}`],
+                        }))
+                      }
+                      onSelect={setSelectedId}
+                    />
+                  );
+                },
+              )}
+            </div>
+          ) : (
+            currentList.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className={`btn ${entry.id === selectedId ? 'btn-primary' : ''}`}
+                style={{ justifyContent: 'flex-start' }}
+                onClick={() => setSelectedId(entry.id)}
+              >
+                {entry.name}
+              </button>
+            ))
+          )}
         </div>
 
         <div className="sidebar">
@@ -368,109 +549,408 @@ export function DatabaseEditor({
             </div>
           )}
 
-          {tab === 'items' && selectedItem && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 480 }}>
-              <h3 style={{ margin: 0, color: '#d4af37' }}>{selectedItem.name}</h3>
-              <FieldRow
-                label="名稱"
-                value={selectedItem.name}
-                onChange={(val) =>
-                  onUpdateProject((prev) => ({
-                    ...prev,
-                    database: {
-                      ...prev.database,
-                      items: prev.database.items.map((i) =>
-                        i.id === selectedItem.id ? { ...i, name: val } : i,
-                      ),
-                    },
-                  }))
-                }
-              />
-              <NumberRow
-                label="價格（金幣）"
-                value={selectedItem.price}
-                onChange={(val) =>
-                  onUpdateProject((prev) => ({
-                    ...prev,
-                    database: {
-                      ...prev.database,
-                      items: prev.database.items.map((i) =>
-                        i.id === selectedItem.id ? { ...i, price: Math.max(0, val) } : i,
-                      ),
-                    },
-                  }))
-                }
-              />
-              <NumberRow
-                label="武器傷害"
-                value={selectedItem.damage ?? 0}
-                onChange={(val) =>
-                  onUpdateProject((prev) => ({
-                    ...prev,
-                    database: {
-                      ...prev.database,
-                      items: prev.database.items.map((i) =>
-                        i.id === selectedItem.id ? { ...i, damage: Math.max(0, val) } : i,
-                      ),
-                    },
-                  }))
-                }
-              />
-            </div>
-          )}
+          {tab === 'items' && selectedItem && (() => {
+            const updateItem = (patch: Partial<ItemDef>) =>
+              onUpdateProject((prev) => ({
+                ...prev,
+                database: {
+                  ...prev.database,
+                  items: prev.database.items.map((i) =>
+                    i.id === selectedItem.id ? { ...i, ...patch } : i,
+                  ),
+                },
+              }));
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 480 }}>
+                <h3 style={{ margin: 0, color: '#d4af37' }}>{selectedItem.name}</h3>
+                <FieldRow
+                  label="名稱"
+                  value={selectedItem.name}
+                  onChange={(val) => updateItem({ name: val })}
+                />
+                <FieldRow
+                  label="說明"
+                  value={selectedItem.description}
+                  onChange={(val) => updateItem({ description: val })}
+                />
+                <SelectRow
+                  label="道具類型"
+                  value={selectedItem.type}
+                  options={ITEM_TYPE_OPTIONS.map((opt) => ({
+                    value: opt.value,
+                    label: `${opt.label} (${opt.value})`,
+                  }))}
+                  onChange={(val) => updateItem({ type: val as ItemDef['type'] })}
+                />
+                <NumberRow
+                  label="價格（金幣）"
+                  value={selectedItem.price}
+                  onChange={(val) => updateItem({ price: Math.max(0, val) })}
+                />
+                <NumberRow
+                  label="武器傷害"
+                  value={selectedItem.damage ?? 0}
+                  onChange={(val) => updateItem({ damage: Math.max(0, val) })}
+                />
+                <NumberRow
+                  label="防禦力 (AC)"
+                  value={selectedItem.armorClass ?? 0}
+                  onChange={(val) => updateItem({ armorClass: Math.max(0, val) })}
+                />
+                <NumberRow
+                  label={`最大耐久度（預設 ${DEFAULT_MAX_DURABILITY}）`}
+                  value={selectedItem.maxDurability ?? DEFAULT_MAX_DURABILITY}
+                  onChange={(val) => updateItem({ maxDurability: Math.max(1, val) })}
+                />
+                <SelectRow
+                  label="材質詞綴（選填預設材質）"
+                  value={selectedItem.material ?? ''}
+                  options={[
+                    { value: '', label: '（無預設材質，由遊戲動態附加）' },
+                    ...(project.database.materials.length > 0
+                      ? project.database.materials
+                      : DEFAULT_MATERIALS
+                    ).map((mod) => ({
+                      value: mod.id,
+                      label: `${mod.name} (AC ${mod.acMod >= 0 ? '+' : ''}${mod.acMod}, 傷害 ${mod.dmgMod >= 0 ? '+' : ''}${mod.dmgMod})`,
+                    })),
+                  ]}
+                  onChange={(val) => updateItem({ material: val || undefined })}
+                />
+                <SelectRow
+                  label="元素附魔"
+                  value={selectedItem.elementEnchant ?? ''}
+                  options={[
+                    { value: '', label: '（無附魔）' },
+                    { value: 'physical', label: '物理 (physical)' },
+                    { value: 'fire', label: '火焰 (fire)' },
+                    { value: 'cold', label: '冰冷 (cold)' },
+                    { value: 'electric', label: '閃電 (electric)' },
+                    { value: 'acid', label: '強酸 (acid)' },
+                    { value: 'magic', label: '魔法 (magic)' },
+                  ]}
+                  onChange={(val) =>
+                    updateItem({
+                      elementEnchant: (val || undefined) as ElementType | undefined,
+                    })
+                  }
+                />
+                <NumberRow
+                  label="附魔額外傷害"
+                  value={selectedItem.elementDamage ?? 0}
+                  onChange={(val) => updateItem({ elementDamage: Math.max(0, val) })}
+                />
+                {selectedItem.type === 'scroll' && (
+                  <SelectRow
+                    label="卷軸施放法術"
+                    value={selectedItem.scrollSpellId ?? ''}
+                    options={[
+                      { value: '', label: '（請選擇法術）' },
+                      ...project.database.spells.map((s) => ({
+                        value: s.id,
+                        label: `${s.name} (${s.id})`,
+                      })),
+                    ]}
+                    onChange={(val) => updateItem({ scrollSpellId: val || undefined })}
+                  />
+                )}
+              </div>
+            );
+          })()}
 
-          {tab === 'spells' && selectedSpell && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 480 }}>
-              <h3 style={{ margin: 0, color: '#d4af37' }}>{selectedSpell.name}</h3>
-              <FieldRow
-                label="名稱"
-                value={selectedSpell.name}
-                onChange={(val) =>
-                  onUpdateProject((prev) => ({
-                    ...prev,
-                    database: {
-                      ...prev.database,
-                      spells: prev.database.spells.map((s) =>
-                        s.id === selectedSpell.id ? { ...s, name: val } : s,
-                      ),
-                    },
-                  }))
-                }
-              />
-              <NumberRow
-                label="法力消耗 (SP)"
-                value={selectedSpell.spCost}
-                onChange={(val) =>
-                  onUpdateProject((prev) => ({
-                    ...prev,
-                    database: {
-                      ...prev.database,
-                      spells: prev.database.spells.map((s) =>
-                        s.id === selectedSpell.id ? { ...s, spCost: Math.max(0, val) } : s,
-                      ),
-                    },
-                  }))
-                }
-              />
-              <NumberRow
-                label="威力數值"
-                value={selectedSpell.power}
-                onChange={(val) =>
-                  onUpdateProject((prev) => ({
-                    ...prev,
-                    database: {
-                      ...prev.database,
-                      spells: prev.database.spells.map((s) =>
-                        s.id === selectedSpell.id ? { ...s, power: Math.max(0, val) } : s,
-                      ),
-                    },
-                  }))
-                }
-              />
-            </div>
-          )}
+          {tab === 'spells' && selectedSpell && (() => {
+            const updateSpell = (patch: Partial<SpellDef>) =>
+              onUpdateProject((prev) => ({
+                ...prev,
+                database: {
+                  ...prev.database,
+                  spells: prev.database.spells.map((s) =>
+                    s.id === selectedSpell.id ? { ...s, ...patch } : s,
+                  ),
+                },
+              }));
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 480 }}>
+                <h3 style={{ margin: 0, color: '#d4af37' }}>{selectedSpell.name}</h3>
+                <FieldRow
+                  label="名稱"
+                  value={selectedSpell.name}
+                  onChange={(val) => updateSpell({ name: val })}
+                />
+                <FieldRow
+                  label="說明"
+                  value={selectedSpell.description}
+                  onChange={(val) => updateSpell({ description: val })}
+                />
+                <SelectRow
+                  label="效果類型"
+                  value={selectedSpell.effectType}
+                  options={[
+                    { value: 'damage', label: '攻擊傷害 (damage)' },
+                    { value: 'heal', label: '生命治療 (heal)' },
+                    { value: 'buff', label: '抗性增益 (buff)' },
+                    { value: 'utility', label: '探索輔助 (utility)' },
+                  ]}
+                  onChange={(val) =>
+                    updateSpell({ effectType: val as SpellDef['effectType'] })
+                  }
+                />
+                <SelectRow
+                  label="目標類型"
+                  value={selectedSpell.target}
+                  options={[
+                    { value: 'single_enemy', label: '單一敵人 (single_enemy)' },
+                    { value: 'all_enemies', label: '全體敵人 (all_enemies)' },
+                    { value: 'single_ally', label: '單一隊友 (single_ally)' },
+                    { value: 'all_allies', label: '全體隊友 (all_allies)' },
+                    { value: 'utility', label: '探索效用 (utility)' },
+                  ]}
+                  onChange={(val) =>
+                    updateSpell({ target: val as SpellDef['target'] })
+                  }
+                />
+                <SelectRow
+                  label="元素屬性（來自元素表）"
+                  value={selectedSpell.elementAffixId ?? ''}
+                  options={[
+                    { value: '', label: '（無關聯元素）' },
+                    ...project.database.elements.map((e) => ({
+                      value: e.id,
+                      label: `${e.name} [${AFFIX_ELEMENT_LABELS[e.element]} Lv.${e.tier}] (傷+${e.damageBonus} / 抗+${e.resistanceBonus}%)`,
+                    })),
+                  ]}
+                  onChange={(val) =>
+                    updateSpell({ elementAffixId: val || undefined })
+                  }
+                />
+                <NumberRow
+                  label="法力消耗 (SP)"
+                  value={selectedSpell.spCost}
+                  onChange={(val) => updateSpell({ spCost: Math.max(0, val) })}
+                />
+                <NumberRow
+                  label="基礎威力／抗性加值"
+                  value={selectedSpell.power}
+                  onChange={(val) => updateSpell({ power: Math.max(0, val) })}
+                />
+              </div>
+            );
+          })()}
+
+          {tab === 'materials' && selectedMaterial && (() => {
+            const updateMaterial = (patch: Partial<MaterialDef>) =>
+              onUpdateProject((prev) => ({
+                ...prev,
+                database: {
+                  ...prev.database,
+                  materials: prev.database.materials.map((m) =>
+                    m.id === selectedMaterial.id ? { ...m, ...patch } : m,
+                  ),
+                },
+              }));
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 480 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <h3 style={{ margin: 0, color: '#d4af37' }}>{selectedMaterial.name}</h3>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() =>
+                      onUpdateProject((prev) => ({
+                        ...prev,
+                        database: {
+                          ...prev.database,
+                          materials: prev.database.materials.filter(
+                            (m) => m.id !== selectedMaterial.id,
+                          ),
+                        },
+                      }))
+                    }
+                  >
+                    <Trash2 size={13} /> 刪除
+                  </button>
+                </div>
+                <FieldRow
+                  label="材質名稱"
+                  value={selectedMaterial.name}
+                  onChange={(val) => updateMaterial({ name: val })}
+                />
+                <NumberRow
+                  label="防禦力加成 (AC)"
+                  value={selectedMaterial.acMod}
+                  onChange={(val) => updateMaterial({ acMod: val })}
+                />
+                <NumberRow
+                  label="命中加成"
+                  value={selectedMaterial.hitMod}
+                  onChange={(val) => updateMaterial({ hitMod: val })}
+                />
+                <NumberRow
+                  label="傷害加成"
+                  value={selectedMaterial.dmgMod}
+                  onChange={(val) => updateMaterial({ dmgMod: val })}
+                />
+                <NumberRow
+                  label="價格倍率（如 1.2）"
+                  value={selectedMaterial.priceMultiplier}
+                  onChange={(val) =>
+                    updateMaterial({ priceMultiplier: Math.max(0.1, val) })
+                  }
+                />
+              </div>
+            );
+          })()}
+
+          {tab === 'elements' && selectedElement && (() => {
+            const updateElement = (patch: Partial<ElementAffixDef>) =>
+              onUpdateProject((prev) => ({
+                ...prev,
+                database: {
+                  ...prev.database,
+                  elements: prev.database.elements.map((e) =>
+                    e.id === selectedElement.id ? { ...e, ...patch } : e,
+                  ),
+                },
+              }));
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 480 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <h3 style={{ margin: 0, color: '#d4af37' }}>
+                    {selectedElement.name} (Lv.{selectedElement.tier})
+                  </h3>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() =>
+                      onUpdateProject((prev) => ({
+                        ...prev,
+                        database: {
+                          ...prev.database,
+                          elements: prev.database.elements.filter(
+                            (e) => e.id !== selectedElement.id,
+                          ),
+                        },
+                      }))
+                    }
+                  >
+                    <Trash2 size={13} /> 刪除
+                  </button>
+                </div>
+                <FieldRow
+                  label="前綴名稱（如：寒冰）"
+                  value={selectedElement.name}
+                  onChange={(val) => updateElement({ name: val })}
+                />
+                <SelectRow
+                  label="元素類別"
+                  value={selectedElement.element}
+                  options={Object.entries(AFFIX_ELEMENT_LABELS).map(([value, label]) => ({
+                    value,
+                    label,
+                  }))}
+                  onChange={(val) =>
+                    updateElement({ element: val as AffixElementType })
+                  }
+                />
+                <NumberRow
+                  label="等級（1 ~ 5）"
+                  value={selectedElement.tier}
+                  onChange={(val) =>
+                    updateElement({ tier: Math.min(5, Math.max(1, val)) })
+                  }
+                />
+                <NumberRow
+                  label="武器傷害加成"
+                  value={selectedElement.damageBonus}
+                  onChange={(val) =>
+                    updateElement({ damageBonus: Math.max(0, val) })
+                  }
+                />
+                <NumberRow
+                  label="防具/飾品抗性加成（%）"
+                  value={selectedElement.resistanceBonus}
+                  onChange={(val) =>
+                    updateElement({
+                      resistanceBonus: Math.min(100, Math.max(0, val)),
+                    })
+                  }
+                />
+                <NumberRow
+                  label="價格倍率（如 1.8）"
+                  value={selectedElement.priceMultiplier}
+                  onChange={(val) =>
+                    updateElement({ priceMultiplier: Math.max(0.1, val) })
+                  }
+                />
+              </div>
+            );
+          })()}
         </div>
       </div>
+      )}
+    </div>
+  );
+}
+
+function TreeCategoryGroup({
+  label,
+  items,
+  selectedId,
+  collapsed,
+  onToggle,
+  onSelect,
+}: {
+  label: string;
+  items: Array<{ id: string; label: string }>;
+  selectedId: string;
+  collapsed: boolean;
+  onToggle: () => void;
+  onSelect: (id: string) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <button
+        type="button"
+        className="btn"
+        style={{
+          justifyContent: 'space-between',
+          padding: '5px 8px',
+          fontSize: 12,
+          color: '#d4af37',
+          background: '#131722',
+        }}
+        onClick={onToggle}
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+          {label}
+        </span>
+        <span style={{ color: '#9aa3b2', fontSize: 11 }}>{items.length}</span>
+      </button>
+      {!collapsed && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 3,
+            marginLeft: 10,
+            paddingLeft: 8,
+            borderLeft: '1px solid #2d3548',
+          }}
+        >
+          {items.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              className={`btn ${entry.id === selectedId ? 'btn-primary' : ''}`}
+              style={{ justifyContent: 'flex-start', fontSize: 12 }}
+              onClick={() => onSelect(entry.id)}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -528,6 +1008,41 @@ function NumberRow({
           padding: '6px 8px',
         }}
       />
+    </label>
+  );
+}
+
+function SelectRow({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+      <span style={{ color: '#9aa3b2' }}>{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        style={{
+          background: '#0d0f14',
+          color: '#e6e2d8',
+          border: '1px solid #2d3548',
+          borderRadius: 4,
+          padding: '6px 8px',
+        }}
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
     </label>
   );
 }

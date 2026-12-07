@@ -1,12 +1,14 @@
 import type { z } from 'zod';
 import type {
   ActionSchema,
+  AffixElementTypeSchema,
   CharacterTemplateSchema,
   ClassDefSchema,
   ConditionSchema,
   CustomAssetMetaSchema,
   DatabaseSchema,
   EdgeTypeSchema,
+  ElementAffixDefSchema,
   ElementTypeSchema,
   EventDataSchema,
   FacingSchema,
@@ -14,6 +16,7 @@ import type {
   InventorySlotSchema,
   ItemDefSchema,
   MapDataSchema,
+  MaterialDefSchema,
   MonsterDefSchema,
   MonsterSpawnSchema,
   PartyMemberSchema,
@@ -37,12 +40,15 @@ export type Position = z.infer<typeof PositionSchema>;
 export type Stats = z.infer<typeof StatsSchema>;
 export type StatusCondition = z.infer<typeof StatusConditionSchema>;
 export type ElementType = z.infer<typeof ElementTypeSchema>;
+export type AffixElementType = z.infer<typeof AffixElementTypeSchema>;
 
 export type RaceDef = z.infer<typeof RaceDefSchema>;
 export type ClassDef = z.infer<typeof ClassDefSchema>;
 export type SkillDef = z.infer<typeof SkillDefSchema>;
 export type SpellDef = z.infer<typeof SpellDefSchema>;
 export type ItemDef = z.infer<typeof ItemDefSchema>;
+export type MaterialDef = z.infer<typeof MaterialDefSchema>;
+export type ElementAffixDef = z.infer<typeof ElementAffixDefSchema>;
 export type MonsterDef = z.infer<typeof MonsterDefSchema>;
 export type CharacterTemplate = z.infer<typeof CharacterTemplateSchema>;
 export type ShopDef = z.infer<typeof ShopDefSchema>;

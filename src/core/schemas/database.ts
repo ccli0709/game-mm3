@@ -60,6 +60,7 @@ export const SpellDefSchema = z.object({
   power: z.number().int().min(0).default(0),
   rangeRequired: z.boolean().default(true),
   elementType: ElementTypeSchema.optional(),
+  elementAffixId: z.string().optional(),
   curesStatus: z.boolean().optional(),
 });
 
@@ -154,6 +155,36 @@ export const ShopDefSchema = z.object({
   requiredItemId: z.string().optional(),
 });
 
+/** 裝備材質定義（參考魔法門三 22 種材質） */
+export const MaterialDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  acMod: z.number().int(),
+  hitMod: z.number().int(),
+  dmgMod: z.number().int(),
+  priceMultiplier: z.number().min(0.1).default(1),
+});
+
+/** 附魔元素系別（火 / 電 / 冷 / 酸毒 / 魔法） */
+export const AffixElementTypeSchema = z.enum([
+  'fire',
+  'electric',
+  'cold',
+  'acid',
+  'magic',
+]);
+
+/** 元素詞綴定義（每系 1~5 級） */
+export const ElementAffixDefSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  element: AffixElementTypeSchema,
+  tier: z.number().int().min(1).max(5),
+  damageBonus: z.number().int().min(0),
+  resistanceBonus: z.number().int().min(0).max(100),
+  priceMultiplier: z.number().min(0.1).default(1),
+});
+
 /** 資料庫總表 */
 export const DatabaseSchema = z.object({
   races: z.array(RaceDefSchema),
@@ -161,6 +192,8 @@ export const DatabaseSchema = z.object({
   skills: z.array(SkillDefSchema),
   spells: z.array(SpellDefSchema),
   items: z.array(ItemDefSchema),
+  materials: z.array(MaterialDefSchema).default([]),
+  elements: z.array(ElementAffixDefSchema).default([]),
   monsters: z.array(MonsterDefSchema),
   hirelings: z.array(CharacterTemplateSchema),
   shops: z.array(ShopDefSchema),

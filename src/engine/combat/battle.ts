@@ -1,6 +1,10 @@
 import {
   calculatePhysicalDamage,
   getEffectiveWeaponStats,
+  getMemberEffectiveArmorBonus,
+  getMemberEffectiveResistances,
+  isSlotBroken,
+  resolveElementAffix,
   rollInitiative,
   type Database,
   type ElementType,
@@ -170,18 +174,19 @@ export function buildTurnQueue(
   return actors.sort((a, b) => b.initiative - a.initiative);
 }
 
-/** 取得角色目前裝備的武器（優先判斷遠距或近戰，含材質與元素附魔） */
+/** 取得角色目前裝備的武器（優先判斷遠距或近戰，含材質與元素附魔；忽略已損壞武器） */
 export function getEquippedWeaponDamage(
   member: PartyMember,
   db: Database,
   mode: 'melee' | 'ranged',
+  enableDurability = false,
 ): { hasWeapon: boolean; damage: number; isMagical: boolean } {
   const targetType = mode === 'ranged' ? 'weapon_ranged' : 'weapon_melee';
   for (const slot of member.inventory) {
     if (!slot.equipped) continue;
     const item = db.items.find((i) => i.id === slot.itemId);
-    if (item && item.type === targetType) {
-      const stats = getEffectiveWeaponStats(item);
+    if (item && item.type === targetType && !isSlotBroken(slot, item, enableDurability)) {
+      const stats = getEffectiveWeaponStats(item, slot, db);
       return { hasWeapon: true, damage: stats.damage, isMagical: stats.isMagical };
     }
   }
@@ -194,12 +199,13 @@ export function performPartyAttack(
   member: PartyMember,
   mode: 'melee' | 'ranged',
   db: Database,
+  enableDurability = false,
 ): CombatState {
   const aliveEnemies = combat.enemies.filter((e) => e.hp > 0);
   if (aliveEnemies.length === 0) return combat;
   const enemy = aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)];
 
-  const weapon = getEquippedWeaponDamage(member, db, mode);
+  const weapon = getEquippedWeaponDamage(member, db, mode, enableDurability);
   if (mode === 'ranged' && !weapon.hasWeapon) {
     return {
       ...combat,
@@ -246,12 +252,13 @@ export function performPartyAttack(
   });
 }
 
-/** 執行我方施法（單體攻擊隨機挑選敵人，單體治療優先治療生命最低的隊友） */
+/** 執行我方施法（單體攻擊隨機挑選敵人，單體治療優先治療生命最低的隊友，Buff 增加元素抗性） */
 export function performPartySpell(
   combat: CombatState,
   caster: PartyMember,
   spell: SpellDef,
   party: PartyMember[],
+  db?: Database,
 ): { combat: CombatState; party: PartyMember[] } {
   if (caster.sp.current < spell.spCost) {
     return {
@@ -270,6 +277,7 @@ export function performPartySpell(
   );
   let nextEnemies = [...combat.enemies];
   const logs = [...combat.logs];
+  const elementAffix = resolveElementAffix(spell.elementAffixId, db);
 
   if (spell.effectType === 'damage') {
     const aliveEnemies = nextEnemies.filter((e) => e.hp > 0);
@@ -280,12 +288,48 @@ export function performPartySpell(
           ? [aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)]]
           : [];
 
+    const elemDmgBonus = elementAffix?.damageBonus ?? 0;
+    const elemTag = elementAffix ? `（${elementAffix.name}）` : '';
+
     for (const t of targets) {
-      const dmg = spell.power + Math.floor(caster.stats.intelligence / 3);
+      const dmg =
+        spell.power +
+        elemDmgBonus +
+        Math.floor(caster.stats.intelligence / 3);
       nextEnemies = nextEnemies.map((e) =>
         e.instanceId === t.instanceId ? { ...e, hp: Math.max(0, e.hp - dmg) } : e,
       );
-      logs.push(`${caster.name} 施放「${spell.name}」對 ${t.name} 造成 ${dmg} 點傷害！`);
+      logs.push(
+        `${caster.name} 施放「${spell.name}」${elemTag}對 ${t.name} 造成 ${dmg} 點傷害！`,
+      );
+    }
+  } else if (spell.effectType === 'buff') {
+    const targetElem = elementAffix?.element;
+    const resGain = (elementAffix?.resistanceBonus ?? 0) + spell.power;
+    if (targetElem && resGain > 0) {
+      nextParty = nextParty.map((m) => {
+        if (m.hp.current <= 0) return m;
+        if (spell.target !== 'all_allies' && m.id !== caster.id) return m;
+        const baseRes = m.resistances ?? {
+          fire: 0,
+          electric: 0,
+          cold: 0,
+          acid: 0,
+          magic: 0,
+        };
+        return {
+          ...m,
+          resistances: {
+            ...baseRes,
+            [targetElem]: Math.min(100, (baseRes[targetElem] ?? 0) + resGain),
+          },
+        };
+      });
+      logs.push(
+        `${caster.name} 施放「${spell.name}」（${elementAffix.name}），提升隊伍 ${resGain}% 抗性！`,
+      );
+    } else {
+      logs.push(`${caster.name} 施放「${spell.name}」，展開了防護結界！`);
     }
   } else if (spell.effectType === 'heal') {
     const healAmount = spell.power + Math.floor(caster.stats.personality / 3);
@@ -331,6 +375,7 @@ export interface EnemyTurnResult {
   combat: CombatState;
   party: PartyMember[];
   shouldAdvanceOneTile: boolean;
+  targetMemberId?: string;
 }
 
 /** 執行單一敵人回合（遠距階段：具遠攻則射擊，否則標記朝我方移動一格；近戰階段：猛擊） */
@@ -338,6 +383,7 @@ export function performEnemyTurn(
   combat: CombatState,
   enemyId: string,
   party: PartyMember[],
+  options?: { db?: Database; enableDurability?: boolean },
 ): EnemyTurnResult {
   const enemy = combat.enemies.find((e) => e.instanceId === enemyId && e.hp > 0);
   const aliveParty = party.filter((m) => m.hp.current > 0);
@@ -358,11 +404,26 @@ export function performEnemyTurn(
   const isDefending = combat.defendingPartyIds.includes(target.id);
 
   const rawDmg = combat.distance >= 2 ? enemy.rangedDamage : enemy.meleeDamage;
+  const armorBonus =
+    options?.db && enemy.attackElement === 'physical'
+      ? getMemberEffectiveArmorBonus(
+          target,
+          options.db,
+          options.enableDurability ?? false,
+        )
+      : 0;
+  const afterArmor = Math.max(1, rawDmg - Math.floor(armorBonus / 2));
   const resistPct =
     enemy.attackElement !== 'physical'
-      ? (target.resistances?.[enemy.attackElement] ?? 0)
+      ? options?.db
+        ? getMemberEffectiveResistances(
+            target,
+            options.db,
+            options.enableDurability ?? false,
+          )[enemy.attackElement]
+        : (target.resistances?.[enemy.attackElement] ?? 0)
       : 0;
-  const afterResist = Math.max(1, Math.floor(rawDmg * (1 - resistPct / 100)));
+  const afterResist = Math.max(1, Math.floor(afterArmor * (1 - resistPct / 100)));
   const dmg = Math.max(
     1,
     isDefending ? Math.floor(afterResist / 2) : afterResist,
@@ -418,6 +479,7 @@ export function performEnemyTurn(
     },
     party: nextParty,
     shouldAdvanceOneTile: false,
+    targetMemberId: target.id,
   };
 }
 

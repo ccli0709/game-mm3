@@ -1,11 +1,23 @@
 import { assetResolver } from '../../assets/index.ts';
-import type { Database, PartyMember, SaveState } from '../../core/index.ts';
+import {
+  formatItemInstanceName,
+  getItemMaxDurability,
+  getSlotDurability,
+  isDurableEquipment,
+  isSlotBroken,
+  resolveElementAffix,
+  resolveMaterial,
+  type Database,
+  type PartyMember,
+  type SaveState,
+} from '../../core/index.ts';
 import { zhTW } from '../../i18n/zh-TW.ts';
 
 interface PartyCharacterModalProps {
   member: PartyMember;
   database: Database;
   save: SaveState;
+  enableDurability?: boolean;
   onToggleEquip: (memberId: string, slotIndex: number) => void;
   onUseItem: (memberId: string, slotIndex: number) => void;
   onDropItem: (memberId: string, slotIndex: number) => void;
@@ -22,6 +34,7 @@ export function PartyCharacterModal({
   member,
   database,
   save,
+  enableDurability = false,
   onToggleEquip,
   onUseItem,
   onDropItem,
@@ -162,6 +175,13 @@ export function PartyCharacterModal({
                   {member.inventory.map((slot, idx) => {
                     const item = database.items.find((i) => i.id === slot.itemId);
                     if (!item) return null;
+                    const showDur = enableDurability && isDurableEquipment(item);
+                    const maxDur = showDur ? getItemMaxDurability(item) : 0;
+                    const curDur = showDur ? getSlotDurability(slot, item) : 0;
+                    const broken = isSlotBroken(slot, item, enableDurability);
+                    const displayName = formatItemInstanceName(item, slot, database);
+                    const mat = resolveMaterial(slot.materialId ?? item.material, database);
+                    const elem = resolveElementAffix(slot.elementId, database);
                     return (
                       <div
                         key={`${slot.itemId}-${idx}`}
@@ -172,21 +192,52 @@ export function PartyCharacterModal({
                           background: '#131722',
                           padding: '6px 8px',
                           borderRadius: 4,
-                          border: slot.equipped
-                            ? '1px solid #d4af37'
-                            : '1px solid #2d3548',
+                          border: broken
+                            ? '1px solid #f87171'
+                            : slot.equipped
+                              ? '1px solid #d4af37'
+                              : '1px solid #2d3548',
                           fontSize: 12,
                         }}
                       >
                         <div>
-                          <strong>{item.name}</strong>
+                          <strong>{displayName}</strong>
                           {slot.equipped && (
                             <span style={{ color: '#d4af37', marginLeft: 6 }}>
                               [已裝備]
                             </span>
                           )}
+                          {broken && (
+                            <span style={{ color: '#f87171', marginLeft: 6 }}>
+                              [已損壞]
+                            </span>
+                          )}
+                          {showDur && !broken && (
+                            <span
+                              style={{
+                                color: curDur < maxDur ? '#fbbf24' : '#9aa3b2',
+                                marginLeft: 6,
+                                fontSize: 11,
+                              }}
+                            >
+                              (耐久 {curDur}/{maxDur})
+                            </span>
+                          )}
                           <div style={{ fontSize: 11, color: '#9aa3b2' }}>
                             {item.description}
+                            {mat && (
+                              <span style={{ color: '#cbd5e1', marginLeft: 6 }}>
+                                [{mat.name}: 傷害{mat.dmgMod >= 0 ? '+' : ''}
+                                {mat.dmgMod}/AC{mat.acMod >= 0 ? '+' : ''}
+                                {mat.acMod}]
+                              </span>
+                            )}
+                            {elem && (
+                              <span style={{ color: '#38bdf8', marginLeft: 6 }}>
+                                [{elem.name}Lv.{elem.tier}: 傷害+{elem.damageBonus}/抗性+
+                                {elem.resistanceBonus}%]
+                              </span>
+                            )}
                           </div>
                         </div>
                         <div style={{ display: 'flex', gap: 4 }}>
@@ -204,6 +255,7 @@ export function PartyCharacterModal({
                               type="button"
                               className="btn"
                               style={{ padding: '2px 8px', fontSize: 11 }}
+                              disabled={!slot.equipped && broken}
                               onClick={() => onToggleEquip(member.id, idx)}
                             >
                               {slot.equipped ? '卸下' : '裝備'}
@@ -244,6 +296,7 @@ export function PartyCharacterModal({
                     const canCast =
                       member.sp.current >= spell.spCost &&
                       (spell.effectType === 'heal' ||
+                        spell.effectType === 'buff' ||
                         spell.effectType === 'utility');
                     if (spell.id === 'lloyds_beacon') {
                       return (

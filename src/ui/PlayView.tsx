@@ -51,6 +51,7 @@ export function PlayView() {
     closeShop,
     buyShopItem,
     sellShopItem,
+    repairShopItem,
     templeHealMember,
     templeDonate,
     trainPartyMember,
@@ -240,6 +241,7 @@ export function PlayView() {
               party={save.party}
               database={project.database}
               facingEnemy={facingEnemy}
+              enableDurability={project.meta.rules.enableDurability}
               onAttack={combatAttack}
               onCastSpell={combatCastSpell}
               onDefend={combatDefend}
@@ -405,6 +407,7 @@ export function PlayView() {
             member={member}
             database={project.database}
             save={save}
+            enableDurability={project.meta.rules.enableDurability}
             onToggleEquip={toggleEquipItem}
             onUseItem={useInventoryItem}
             onDropItem={dropInventoryItem}
@@ -434,8 +437,10 @@ export function PlayView() {
             shop={shop}
             database={project.database}
             save={save}
+            enableDurability={project.meta.rules.enableDurability}
             onBuyItem={buyShopItem}
             onSellItem={sellShopItem}
+            onRepairItem={repairShopItem}
             onTempleHeal={templeHealMember}
             onTempleDonate={templeDonate}
             onTrainMember={trainPartyMember}

@@ -69,6 +69,26 @@ export function LinterAndExportTab({
           紮營休息時消耗食物
         </label>
 
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+          <input
+            type="checkbox"
+            checked={project.meta.rules.enableDurability}
+            onChange={(e) =>
+              onUpdateProject((prev) => ({
+                ...prev,
+                meta: {
+                  ...prev.meta,
+                  rules: {
+                    ...prev.meta.rules,
+                    enableDurability: e.target.checked,
+                  },
+                },
+              }))
+            }
+          />
+          啟用裝備耐久度損壞與鐵匠修裝
+        </label>
+
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
           <button
             type="button"

@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { assetResolver } from '../../assets/index.ts';
 import {
+  formatItemInstanceName,
+  getItemMaxDurability,
+  getRepairCost,
   getRequiredXpForNextLevel,
+  getSlotDurability,
   getTrainingCostForNextLevel,
+  isDurableEquipment,
   type Database,
   type SaveState,
   type ShopDef,
@@ -12,8 +17,10 @@ interface ShopModalProps {
   shop: ShopDef;
   database: Database;
   save: SaveState;
+  enableDurability?: boolean;
   onBuyItem: (memberId: string, itemId: string) => void;
   onSellItem: (memberId: string, slotIndex: number) => void;
+  onRepairItem?: (memberId: string, slotIndex: number) => void;
   onTempleHeal: (memberId: string) => void;
   onTempleDonate: () => void;
   onTrainMember: (memberId: string, maxLevel?: number) => void;
@@ -35,8 +42,10 @@ export function ShopModal({
   shop,
   database,
   save,
+  enableDurability = false,
   onBuyItem,
   onSellItem,
+  onRepairItem,
   onTempleHeal,
   onTempleDonate,
   onTrainMember,
@@ -166,6 +175,10 @@ export function ShopModal({
                       const item = database.items.find((i) => i.id === slot.itemId);
                       if (!item) return null;
                       const sellPrice = Math.max(1, Math.floor(item.price / 2));
+                      const showDur = enableDurability && isDurableEquipment(item);
+                      const maxDur = showDur ? getItemMaxDurability(item) : 0;
+                      const curDur = showDur ? getSlotDurability(slot, item) : 0;
+                      const repairCost = showDur ? getRepairCost(slot, item) : 0;
                       return (
                         <div
                           key={`${slot.itemId}-${idx}`}
@@ -177,22 +190,53 @@ export function ShopModal({
                             background: '#131722',
                             padding: '6px 8px',
                             borderRadius: 4,
+                            gap: 8,
                           }}
                         >
                           <div>
-                            <strong>{item.name}</strong>
+                            <strong>
+                              {formatItemInstanceName(item, slot, database)}
+                            </strong>
+                            {showDur && (
+                              <span
+                                style={{
+                                  marginLeft: 6,
+                                  fontSize: 11,
+                                  color:
+                                    curDur === 0
+                                      ? '#f87171'
+                                      : curDur < maxDur
+                                        ? '#fbbf24'
+                                        : '#9aa3b2',
+                                }}
+                              >
+                                耐久 {curDur}/{maxDur}
+                              </span>
+                            )}
                             <div style={{ fontSize: 11, color: '#9aa3b2' }}>
                               收購價 {sellPrice} 金幣
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            className="btn"
-                            disabled={item.type === 'quest_key'}
-                            onClick={() => onSellItem(selectedMember.id, idx)}
-                          >
-                            賣出
-                          </button>
+                          <div style={{ display: 'flex', gap: 4 }}>
+                            {repairCost > 0 && onRepairItem && (
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                disabled={save.gold < repairCost}
+                                onClick={() => onRepairItem(selectedMember.id, idx)}
+                              >
+                                修理 ({repairCost}G)
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="btn"
+                              disabled={item.type === 'quest_key'}
+                              onClick={() => onSellItem(selectedMember.id, idx)}
+                            >
+                              賣出
+                            </button>
+                          </div>
                         </div>
                       );
                     })

@@ -14,6 +14,7 @@ interface CombatOverlayProps {
   party: PartyMember[];
   database: Database;
   facingEnemy: boolean;
+  enableDurability?: boolean;
   onAttack: (mode: 'melee' | 'ranged') => void;
   onCastSpell: (spellId: string) => void;
   onDefend: () => void;
@@ -26,6 +27,7 @@ export function CombatOverlay({
   party,
   database,
   facingEnemy,
+  enableDurability = false,
   onAttack,
   onCastSpell,
   onDefend,
@@ -134,14 +136,17 @@ export function CombatOverlay({
   const canRetreat = combat.distance <= 1;
   const retreatPct = Math.round(calculateRetreatChance(combat, party) * 100);
   const hasRangedWeapon = activeMember
-    ? getEquippedWeaponDamage(activeMember, database, 'ranged').hasWeapon
+    ? getEquippedWeaponDamage(activeMember, database, 'ranged', enableDurability)
+        .hasWeapon
     : false;
 
   const memberSpells = activeMember
     ? database.spells.filter(
         (s) =>
           activeMember.spellIds.includes(s.id) &&
-          (s.effectType === 'damage' || s.effectType === 'heal'),
+          (s.effectType === 'damage' ||
+            s.effectType === 'heal' ||
+            s.effectType === 'buff'),
       )
     : [];
 

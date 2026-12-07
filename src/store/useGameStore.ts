@@ -3,10 +3,20 @@ import { assetResolver } from '../assets/index.ts';
 import {
   calculateMaxHp,
   calculateMaxSp,
+  formatItemInstanceName,
+  getItemMaxDurability,
+  getRepairCost,
   getRequiredXpForNextLevel,
+  getSlotDurability,
   getTrainingCostForNextLevel,
+  isDurableEquipment,
+  isSlotBroken,
+  resolveElementAffix,
+  rollItemAffixes,
   type Action,
+  type Database,
   type Facing,
+  type ItemDef,
   type PartyMember,
   type ProjectData,
   type SaveState,
@@ -94,6 +104,7 @@ interface GameStoreState {
   closeShop: () => void;
   buyShopItem: (memberId: string, itemId: string) => void;
   sellShopItem: (memberId: string, slotIndex: number) => void;
+  repairShopItem: (memberId: string, slotIndex: number) => void;
   templeHealMember: (memberId: string) => void;
   templeDonate: () => void;
   trainPartyMember: (memberId: string, maxLevel?: number) => void;
@@ -148,6 +159,43 @@ function stepSpawnTowardPlayer(
   return { x: from.x, y: from.y + Math.sign(dy) };
 }
 
+/** 戰鬥中裝備損耗檢定（25% 機率扣減 1 點耐久；歸零時自動卸下並回傳提示） */
+function applyDurabilityWear(
+  member: PartyMember,
+  db: Database,
+  targetTypes: ItemDef['type'][],
+): { member: PartyMember; log: string | null } {
+  const candidates: Array<{ idx: number; item: ItemDef; cur: number }> = [];
+  member.inventory.forEach((slot, idx) => {
+    if (!slot.equipped) return;
+    const item = db.items.find((i) => i.id === slot.itemId);
+    if (!item || !targetTypes.includes(item.type) || !isDurableEquipment(item)) {
+      return;
+    }
+    const cur = getSlotDurability(slot, item);
+    if (cur > 0) candidates.push({ idx, item, cur });
+  });
+
+  if (candidates.length === 0 || Math.random() >= 0.25) {
+    return { member, log: null };
+  }
+
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  const nextDur = chosen.cur - 1;
+  const nextInv = member.inventory.map((s, idx) =>
+    idx === chosen.idx
+      ? { ...s, durability: nextDur, equipped: nextDur > 0 ? s.equipped : false }
+      : s,
+  );
+  return {
+    member: { ...member, inventory: nextInv },
+    log:
+      nextDur === 0
+        ? `${member.name} 的「${formatItemInstanceName(chosen.item, member.inventory[chosen.idx], db)}」耐久度歸零損壞了！`
+        : null,
+  };
+}
+
 /** 執行單一敵人行動（包含遠距無遠攻怪朝我方推進 1 格的地圖座標同步） */
 function resolveSingleEnemyAction(
   enemyId: string,
@@ -162,11 +210,36 @@ function resolveSingleEnemyAction(
   project: ProjectData;
   spawnMoved: boolean;
 } {
-  const res = performEnemyTurn(combat, enemyId, party);
+  const enableDurability = project.meta.rules.enableDurability;
+  const res = performEnemyTurn(combat, enemyId, party, {
+    db: project.database,
+    enableDurability,
+  });
   let currentCombat = res.combat;
-  const currentParty = res.party;
+  let currentParty = res.party;
   let currentProject = project;
   let moved = spawnMovedThisBatch;
+
+  if (enableDurability && !res.shouldAdvanceOneTile && res.targetMemberId) {
+    const targetMember = currentParty.find((m) => m.id === res.targetMemberId);
+    if (targetMember) {
+      const wear = applyDurabilityWear(targetMember, project.database, [
+        'armor',
+        'shield',
+      ]);
+      if (wear.member !== targetMember) {
+        currentParty = currentParty.map((m) =>
+          m.id === targetMember.id ? wear.member : m,
+        );
+      }
+      if (wear.log) {
+        currentCombat = {
+          ...currentCombat,
+          logs: [...currentCombat.logs, wear.log],
+        };
+      }
+    }
+  }
 
   if (res.shouldAdvanceOneTile && !moved && currentCombat.spawnId) {
     moved = true;
@@ -1059,6 +1132,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       set({ systemMessage: `${member.name} 的背包已滿（18 格）！` });
       return;
     }
+    const affixes = rollItemAffixes(item, project.database);
+    const newSlot = {
+      itemId: item.id,
+      equipped: false,
+      durability: isDurableEquipment(item) ? getItemMaxDurability(item) : undefined,
+      ...affixes,
+    };
     set({
       save: {
         ...save,
@@ -1067,12 +1147,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           m.id === memberId
             ? {
                 ...m,
-                inventory: [...m.inventory, { itemId: item.id, equipped: false }],
+                inventory: [...m.inventory, newSlot],
               }
             : m,
         ),
       },
-      systemMessage: `${member.name} 購買了「${item.name}」。`,
+      systemMessage: `${member.name} 購買了「${formatItemInstanceName(item, newSlot, project.database)}」。`,
     });
   },
 
@@ -1101,6 +1181,45 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         ),
       },
       systemMessage: `售出「${item.name}」獲得 ${sellPrice} 金幣。`,
+    });
+  },
+
+  repairShopItem: (memberId, slotIndex) => {
+    const { project, save } = get();
+    const member = save.party.find((m) => m.id === memberId);
+    const slot = member?.inventory[slotIndex];
+    if (!member || !slot) return;
+    const item = project.database.items.find((i) => i.id === slot.itemId);
+    if (!item || !isDurableEquipment(item)) {
+      set({ systemMessage: '此物品不需要修理。' });
+      return;
+    }
+    const maxDur = getItemMaxDurability(item);
+    const cost = getRepairCost(slot, item);
+    if (cost <= 0) {
+      set({ systemMessage: `「${item.name}」狀況良好，無需修理。` });
+      return;
+    }
+    if (save.gold < cost) {
+      set({ systemMessage: `金幣不足（修裝需要 ${cost} 金幣）！` });
+      return;
+    }
+    set({
+      save: {
+        ...save,
+        gold: save.gold - cost,
+        party: save.party.map((m) =>
+          m.id === memberId
+            ? {
+                ...m,
+                inventory: m.inventory.map((s, idx) =>
+                  idx === slotIndex ? { ...s, durability: maxDur } : s,
+                ),
+              }
+            : m,
+        ),
+      },
+      systemMessage: `花費 ${cost} 金幣修好了 ${member.name} 的「${item.name}」（耐久 ${maxDur}/${maxDur}）。`,
     });
   },
 
@@ -1453,22 +1572,41 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       }
     }
 
+    const enableDurability = project.meta.rules.enableDurability;
     let nextCombat = performPartyAttack(
       combat,
       member,
       mode,
       project.database,
+      enableDurability,
     );
+    let nextSave = save;
+    if (enableDurability) {
+      const wearType = mode === 'ranged' ? 'weapon_ranged' : 'weapon_melee';
+      const wear = applyDurabilityWear(member, project.database, [wearType]);
+      if (wear.member !== member) {
+        nextSave = {
+          ...save,
+          party: save.party.map((m) => (m.id === member.id ? wear.member : m)),
+        };
+      }
+      if (wear.log) {
+        nextCombat = {
+          ...nextCombat,
+          logs: [...nextCombat.logs, wear.log],
+        };
+      }
+    }
     if (nextCombat.result === 'ongoing') {
-      nextCombat = advanceTurn(nextCombat, save.party);
-      const resolved = processEnemyTurns(nextCombat, save, project);
+      nextCombat = advanceTurn(nextCombat, nextSave.party);
+      const resolved = processEnemyTurns(nextCombat, nextSave, project);
       set({
         project: resolved.project,
         combat: resolved.combat,
         save: resolved.save,
       });
     } else {
-      set({ combat: nextCombat });
+      set({ combat: nextCombat, save: nextSave });
     }
   },
 
@@ -1495,7 +1633,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       }
     }
 
-    const res = performPartySpell(combat, member, spell, save.party);
+    const res = performPartySpell(
+      combat,
+      member,
+      spell,
+      save.party,
+      project.database,
+    );
     let nextCombat = res.combat;
     let nextSave = { ...save, party: res.party };
 
@@ -1563,7 +1707,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
 
   closeCombatResult: () => {
-    const { combat, save, defeatedSpawnIds } = get();
+    const { combat, save, project, defeatedSpawnIds } = get();
     if (!combat) return;
 
     if (combat.result === 'victory') {
@@ -1573,9 +1717,42 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       const aliveCount = Math.max(1, save.party.filter((m) => m.hp.current > 0).length);
       const xpPerMember = Math.floor(totalXp / aliveCount);
 
-      const nextParty = save.party.map((m) =>
+      let nextParty = save.party.map((m) =>
         m.hp.current > 0 ? { ...m, xp: m.xp + xpPerMember } : m,
       );
+
+      const droppedNames: string[] = [];
+      for (const enemy of combat.enemies) {
+        const def = project.database.monsters.find((m) => m.id === enemy.defId);
+        if (!def) continue;
+        for (const dropId of def.dropItemIds) {
+          const itemDef = project.database.items.find((i) => i.id === dropId);
+          if (!itemDef) continue;
+          if (itemDef.type !== 'quest_key' && Math.random() >= 0.6) continue;
+          const receiverIdx = nextParty.findIndex((m) => m.inventory.length < 18);
+          if (receiverIdx === -1) break;
+          const affixes = rollItemAffixes(itemDef, project.database);
+          const newSlot = {
+            itemId: itemDef.id,
+            equipped: false,
+            durability: isDurableEquipment(itemDef)
+              ? getItemMaxDurability(itemDef)
+              : undefined,
+            ...affixes,
+          };
+          nextParty = nextParty.map((m, idx) =>
+            idx === receiverIdx
+              ? { ...m, inventory: [...m.inventory, newSlot] }
+              : m,
+          );
+          droppedNames.push(
+            formatItemInstanceName(itemDef, newSlot, project.database),
+          );
+        }
+      }
+
+      const lootNote =
+        droppedNames.length > 0 ? `，戰利品：${droppedNames.join('、')}` : '';
 
       set({
         save: {
@@ -1588,7 +1765,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
           ? [...defeatedSpawnIds, combat.spawnId]
           : defeatedSpawnIds,
         combat: null,
-        systemMessage: `戰鬥勝利！獲得 ${totalXp} 經驗值、${totalGold} 金幣${totalGems > 0 ? `與 ${totalGems} 寶石` : ''}。`,
+        systemMessage: `戰鬥勝利！獲得 ${totalXp} 經驗值、${totalGold} 金幣${totalGems > 0 ? `與 ${totalGems} 寶石` : ''}${lootNote}。`,
       });
     } else if (combat.result === 'defeat') {
       get().resetGame();
@@ -1623,6 +1800,15 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       set({ systemMessage: `「${itemDef.name}」無法裝備。` });
       return;
     }
+    if (
+      !slot.equipped &&
+      isSlotBroken(slot, itemDef, project.meta.rules.enableDurability)
+    ) {
+      set({
+        systemMessage: `「${itemDef.name}」已損壞（耐久 0），請先前往鐵匠鋪修理！`,
+      });
+      return;
+    }
     if (!slot.equipped && !classDef.canEquipTypes.includes(itemDef.type)) {
       set({ systemMessage: `${classDef.name} 無法裝備此類物品。` });
       return;
@@ -1638,7 +1824,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
     set({
       save: { ...save, party: nextParty },
-      systemMessage: `${member.name} ${slot.equipped ? '卸下了' : '裝備了'}「${itemDef.name}」。`,
+      systemMessage: `${member.name} ${slot.equipped ? '卸下了' : '裝備了'}「${formatItemInstanceName(itemDef, slot, project.database)}」。`,
     });
   },
 
@@ -1943,6 +2129,33 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       set({
         save: { ...save, party: nextParty },
         systemMessage: `${member.name} 施放了「${spell.name}」。`,
+      });
+    } else if (spell.effectType === 'buff') {
+      const elem = resolveElementAffix(spell.elementAffixId, project.database);
+      const resGain = (elem?.resistanceBonus ?? 0) + spell.power;
+      const nextParty = spendSp(save.party).map((m) => {
+        if (m.hp.current <= 0 || !elem || resGain <= 0) return m;
+        if (spell.target !== 'all_allies' && m.id !== memberId) return m;
+        const baseRes = m.resistances ?? {
+          fire: 0,
+          electric: 0,
+          cold: 0,
+          acid: 0,
+          magic: 0,
+        };
+        return {
+          ...m,
+          resistances: {
+            ...baseRes,
+            [elem.element]: Math.min(100, (baseRes[elem.element] ?? 0) + resGain),
+          },
+        };
+      });
+      set({
+        save: { ...save, party: nextParty },
+        systemMessage: elem
+          ? `${member.name} 施放「${spell.name}」（${elem.name}），提升隊伍 ${resGain}% 抗性！`
+          : `${member.name} 施放了「${spell.name}」。`,
       });
     }
   },
