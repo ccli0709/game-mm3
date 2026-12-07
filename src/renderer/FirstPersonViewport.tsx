@@ -1,6 +1,13 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import type { EventData, Facing, MapData, MonsterDef } from '../core/index.ts';
+import {
+  getEffectiveVisibility,
+  type EventData,
+  type Facing,
+  type MapData,
+  type MonsterDef,
+  type WeatherState,
+} from '../core/index.ts';
 import { assetResolver } from '../assets/index.ts';
 
 interface FirstPersonViewportProps {
@@ -11,6 +18,7 @@ interface FirstPersonViewportProps {
   defeatedSpawnIds: string[];
   bumpEvent?: { id: number; dir: Facing } | null;
   lightBoost?: boolean;
+  weather?: WeatherState;
 }
 
 const TILE_SIZE = 2;
@@ -46,6 +54,7 @@ export function FirstPersonViewport({
   defeatedSpawnIds,
   bumpEvent,
   lightBoost = false,
+  weather,
 }: FirstPersonViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const targetPosRef = useRef(new THREE.Vector3());
@@ -104,8 +113,31 @@ export function FirstPersonViewport({
 
     const scene = new THREE.Scene();
     const isDungeon = map.type === 'dungeon';
-    scene.background = new THREE.Color(isDungeon ? '#0b0d12' : '#4a77a8');
-    scene.fog = new THREE.Fog(isDungeon ? '#0b0d12' : '#4a77a8', 4, 18);
+    const visibility = getEffectiveVisibility(map.type, weather);
+
+    if (isDungeon) {
+      scene.background = new THREE.Color('#0b0d12');
+      scene.fog = new THREE.Fog('#0b0d12', 4, 18);
+    } else {
+      const skyId =
+        weather?.condition === 'rainy'
+          ? 'sky_rainy'
+          : weather?.condition === 'cloudy'
+            ? 'sky_cloudy'
+            : 'sky_sunny';
+      scene.background = assetResolver.getThreeTexture(skyId);
+      const fogColor =
+        weather?.condition === 'rainy'
+          ? '#4a5669'
+          : weather?.condition === 'cloudy'
+            ? weather.foggy
+              ? '#94a0b2'
+              : '#7b899c'
+            : '#82b5e5';
+      const fogNear = visibility <= 0.25 ? 1.2 : visibility <= 0.75 ? 3.5 : 6;
+      const fogFar = visibility <= 0.25 ? 6.5 : visibility <= 0.75 ? 15 : 24;
+      scene.fog = new THREE.Fog(fogColor, fogNear, fogFar);
+    }
 
     const camera = new THREE.PerspectiveCamera(
       70,
@@ -124,11 +156,13 @@ export function FirstPersonViewport({
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // 燈光（照明術會強化環境與火炬亮度）
+    // 燈光（照明術會強化環境與火炬亮度；陰天/雨天會降低戶外環境亮度）
     const lightMult = lightBoost ? 1.45 : 1;
+    const weatherLightMult =
+      isDungeon ? 1 : visibility <= 0.25 ? 0.65 : visibility <= 0.75 ? 0.85 : 1;
     const ambient = new THREE.AmbientLight(
       0xffffff,
-      Math.min(1.5, map.ambientLight * 0.85 * lightMult),
+      Math.min(1.5, map.ambientLight * 0.85 * lightMult * weatherLightMult),
     );
     scene.add(ambient);
     const pointLight = new THREE.PointLight(
@@ -295,7 +329,7 @@ export function FirstPersonViewport({
       createdMaterials.forEach((m) => m.dispose());
       renderer.dispose();
     };
-  }, [map, monsters, events, defeatedSpawnIds, lightBoost]);
+  }, [map, monsters, events, defeatedSpawnIds, lightBoost, weather]);
 
   return (
     <div

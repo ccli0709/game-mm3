@@ -36,6 +36,12 @@ export const PartyMemberSchema = z.object({
   inventory: z.array(InventorySlotSchema).max(18).default([]),
 });
 
+/** 每日天氣狀態（城鎮與野外地圖適用） */
+export const WeatherStateSchema = z.object({
+  condition: z.enum(['sunny', 'cloudy', 'rainy']).default('sunny'),
+  foggy: z.boolean().default(false),
+});
+
 /** 遊戲存檔狀態 */
 export const SaveStateSchema = z.object({
   mapId: z.string().min(1),
@@ -73,4 +79,5 @@ export const SaveStateSchema = z.object({
       walkOnWater: z.boolean().default(false),
     })
     .optional(),
+  weather: WeatherStateSchema.optional(),
 });

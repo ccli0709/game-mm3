@@ -33,6 +33,7 @@ import type {
   StatusConditionSchema,
   TileDataSchema,
   TriggerTypeSchema,
+  WeatherStateSchema,
 } from '../schemas/index.ts';
 
 export type Facing = z.infer<typeof FacingSchema>;
@@ -73,4 +74,5 @@ export type ProjectData = z.infer<typeof ProjectDataSchema>;
 
 export type InventorySlot = z.infer<typeof InventorySlotSchema>;
 export type PartyMember = z.infer<typeof PartyMemberSchema>;
+export type WeatherState = z.infer<typeof WeatherStateSchema>;
 export type SaveState = z.infer<typeof SaveStateSchema>;

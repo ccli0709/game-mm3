@@ -1,4 +1,4 @@
-import type { ClassDef, PartyMember } from '../types/index.ts';
+import type { ClassDef, MapData, PartyMember, WeatherState } from '../types/index.ts';
 
 /** 計算屬性調整值（以 10 為基準） */
 export function getStatModifier(statValue: number): number {
@@ -64,4 +64,36 @@ export function getRequiredXpForNextLevel(currentLevel: number): number {
 /** 計算訓練場升級費用（金幣） */
 export function getTrainingCostForNextLevel(currentLevel: number): number {
   return (currentLevel + 1) * 50;
+}
+
+/** 依每日機率抽選天氣（晴 75%、陰 15% 且 25% 起霧、雨 10%） */
+export function rollDailyWeather(rng = Math.random): WeatherState {
+  const r = rng();
+  if (r < 0.75) {
+    return { condition: 'sunny', foggy: false };
+  }
+  if (r < 0.9) {
+    return { condition: 'cloudy', foggy: rng() < 0.25 };
+  }
+  return { condition: 'rainy', foggy: false };
+}
+
+/** 取得目前地圖有效能見度（城鎮與野外適用：晴 1.0、陰 0.75、陰霧/雨 0.25；地下城固定 1.0） */
+export function getEffectiveVisibility(
+  mapType: MapData['type'],
+  weather?: WeatherState,
+): number {
+  if (mapType === 'dungeon' || !weather) return 1.0;
+  if (weather.condition === 'rainy') return 0.25;
+  if (weather.condition === 'cloudy') return weather.foggy ? 0.25 : 0.75;
+  return 1.0;
+}
+
+/** 取得目前天氣顯示標籤 */
+export function getWeatherLabel(weather?: WeatherState): string {
+  if (!weather || weather.condition === 'sunny') return '晴天';
+  if (weather.condition === 'cloudy') {
+    return weather.foggy ? '陰天（起霧）' : '陰天';
+  }
+  return '雨天';
 }

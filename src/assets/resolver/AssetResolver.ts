@@ -1,17 +1,21 @@
 import * as THREE from 'three';
 import type { CustomAssetMeta } from '../../core/index.ts';
 
-type PixelDrawFn = (ctx: CanvasRenderingContext2D, size: number) => void;
+type PixelDrawFn = (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
 
-/** 產生 32x32 程序化像素貼圖（作為內建預設素材，無須外部圖檔） */
-function createPixelCanvas(draw: PixelDrawFn, size = 32): HTMLCanvasElement {
+/** 產生程序化像素貼圖（一般素材 32×32，天空貼圖 128×80） */
+function createPixelCanvas(
+  draw: PixelDrawFn,
+  width = 32,
+  height = width,
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.imageSmoothingEnabled = false;
-    draw(ctx, size);
+    draw(ctx, width, height);
   }
   return canvas;
 }
@@ -42,6 +46,60 @@ const BUILTIN_GENERATORS: Record<string, PixelDrawFn> = {
     ctx.moveTo(s / 4, s / 2);
     ctx.lineTo(s / 4, s);
     ctx.stroke();
+  },
+  sky_sunny: (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#2a5a9c');
+    grad.addColorStop(0.55, '#64a6e8');
+    grad.addColorStop(1, '#b8ddff');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    // 小正方形太陽
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(w - 18, 7, 5, 5);
+    // 小朵白雲
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillRect(14, 11, 10, 3);
+    ctx.fillRect(16, 9, 6, 2);
+    ctx.fillRect(52, 16, 12, 3);
+    ctx.fillRect(55, 14, 6, 2);
+    ctx.fillRect(88, 9, 9, 2);
+  },
+  sky_cloudy: (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#4a5568');
+    grad.addColorStop(0.6, '#6e7c8f');
+    grad.addColorStop(1, '#98a4b5');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#b4bfd0';
+    ctx.fillRect(10, 9, 24, 5);
+    ctx.fillRect(15, 6, 14, 3);
+    ctx.fillRect(54, 15, 28, 5);
+    ctx.fillRect(60, 12, 16, 3);
+    ctx.fillStyle = '#8592a6';
+    ctx.fillRect(32, 24, 30, 5);
+    ctx.fillRect(92, 12, 22, 4);
+  },
+  sky_rainy: (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#1f2937');
+    grad.addColorStop(0.6, '#374151');
+    grad.addColorStop(1, '#526073');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    // 烏雲
+    ctx.fillStyle = '#2b3442';
+    ctx.fillRect(8, 6, 34, 7);
+    ctx.fillRect(48, 9, 38, 7);
+    ctx.fillRect(92, 7, 28, 6);
+    // 斜雨絲
+    ctx.fillStyle = 'rgba(186, 214, 247, 0.55)';
+    for (let i = 0; i < 42; i++) {
+      const rx = (i * 11 + 5) % w;
+      const ry = (i * 13 + 16) % (h - 6);
+      ctx.fillRect(rx, ry, 1, 4);
+    }
   },
   floor_water: (ctx, s) => {
     ctx.fillStyle = '#1d4f8a';
@@ -436,7 +494,8 @@ export class AssetResolver {
     if (cached) return cached;
 
     const draw = BUILTIN_GENERATORS[assetId] ?? BUILTIN_GENERATORS.wall_stone;
-    const canvas = createPixelCanvas(draw);
+    const isSky = assetId.startsWith('sky_');
+    const canvas = createPixelCanvas(draw, isSky ? 128 : 32, isSky ? 80 : 32);
     const url = canvas.toDataURL('image/png');
     this.dataUrlCache.set(assetId, url);
     return url;
@@ -453,7 +512,8 @@ export class AssetResolver {
       texture = new THREE.TextureLoader().load(custom.dataUrl);
     } else {
       const draw = BUILTIN_GENERATORS[assetId] ?? BUILTIN_GENERATORS.wall_stone;
-      const canvas = createPixelCanvas(draw);
+      const isSky = assetId.startsWith('sky_');
+      const canvas = createPixelCanvas(draw, isSky ? 128 : 32, isSky ? 80 : 32);
       texture = new THREE.CanvasTexture(canvas);
     }
 
@@ -498,6 +558,9 @@ export const BUILTIN_ASSET_CATALOG: BuiltinAssetEntry[] = [
   { id: 'floor_grass', name: '地板 - 草地', category: 'floor' },
   { id: 'floor_stone', name: '地板 - 石板', category: 'floor' },
   { id: 'floor_water', name: '地板 - 水域', category: 'floor' },
+  { id: 'sky_sunny', name: '天空 - 晴天', category: 'wall' },
+  { id: 'sky_cloudy', name: '天空 - 陰天', category: 'wall' },
+  { id: 'sky_rainy', name: '天空 - 雨天', category: 'wall' },
 ];
 
 export const assetResolver = new AssetResolver();

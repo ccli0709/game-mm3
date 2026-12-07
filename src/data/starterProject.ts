@@ -1,4 +1,8 @@
-import type { ProjectData, SaveState } from '../core/index.ts';
+import {
+  rollDailyWeather,
+  type ProjectData,
+  type SaveState,
+} from '../core/index.ts';
 import starterProjectJson from './starterProject.json';
 
 /** 預設範例專案資料（從 src/data/starterProject.json 載入並深拷貝） */
@@ -16,6 +20,7 @@ export function createStarterSaveState(project: ProjectData): SaveState {
     bank: { gold: 0, gems: 0 },
     food: 20,
     day: 1,
+    weather: rollDailyWeather(),
     flags: {},
     triggeredEventIds: [],
     exploredTiles: {

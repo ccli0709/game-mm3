@@ -13,6 +13,7 @@ import {
   Tent,
 } from 'lucide-react';
 import { zhTW } from '../i18n/zh-TW.ts';
+import { getEffectiveVisibility, getWeatherLabel } from '../core/index.ts';
 import { hasLineOfSight, isFacingTarget } from '../engine/index.ts';
 import { FirstPersonViewport } from '../renderer/index.ts';
 import { useGameStore } from '../store/index.ts';
@@ -180,6 +181,7 @@ export function PlayView() {
           defeatedSpawnIds={defeatedSpawnIds}
           bumpEvent={bumpEvent}
           lightBoost={Boolean(save.activeBuffs?.light)}
+          weather={save.weather}
         />
 
         {systemMessage && !combat && dialogQueue.length === 0 && (
@@ -246,6 +248,7 @@ export function PlayView() {
               database={project.database}
               facingEnemy={facingEnemy}
               lineOfSightBlockedBy={los.blockedBy}
+              visibility={getEffectiveVisibility(currentMap.type, save.weather)}
               enableDurability={project.meta.rules.enableDurability}
               onAttack={combatAttack}
               onCastSpell={combatCastSpell}
@@ -288,6 +291,15 @@ export function PlayView() {
             {zhTW.hud.food}：<strong>{save.food}</strong>
           </span>
           <span>{zhTW.hud.day.replace('{day}', String(save.day))}</span>
+          {currentMap.type !== 'dungeon' && (
+            <span style={{ width: '100%', color: '#9aa3b2', fontSize: 11 }}>
+              天氣：{getWeatherLabel(save.weather)}（能見度{' '}
+              {Math.round(
+                getEffectiveVisibility(currentMap.type, save.weather) * 100,
+              )}
+              %）
+            </span>
+          )}
         </div>
 
         <div className="panel-box" style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

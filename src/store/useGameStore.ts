@@ -4,14 +4,17 @@ import {
   calculateMaxHp,
   calculateMaxSp,
   formatItemInstanceName,
+  getEffectiveVisibility,
   getItemMaxDurability,
   getRepairCost,
   getRequiredXpForNextLevel,
   getSlotDurability,
   getTrainingCostForNextLevel,
+  getWeatherLabel,
   isDurableEquipment,
   isSlotBroken,
   resolveElementAffix,
+  rollDailyWeather,
   rollItemAffixes,
   type Action,
   type Database,
@@ -234,9 +237,13 @@ function resolveSingleEnemyAction(
       };
     }
   }
+  const currentMapType =
+    project.maps.find((m) => m.id === save.mapId)?.type ?? 'dungeon';
+  const visibility = getEffectiveVisibility(currentMapType, save.weather);
   const res = performEnemyTurn(combat, enemyId, party, {
     db: project.database,
     enableDurability,
+    visibility,
   });
   let currentCombat = res.combat;
   let currentParty = res.party;
@@ -965,11 +972,20 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const goldInterest = bank.gold > 0 ? Math.max(1, Math.floor(bank.gold * 0.05)) : 0;
     const gemInterest = bank.gems > 0 ? Math.max(1, Math.floor(bank.gems * 0.05)) : 0;
 
+    const nextWeather = rollDailyWeather();
+    const nextVisPct = Math.round(
+      getEffectiveVisibility(
+        project.maps.find((m) => m.id === save.mapId)?.type ?? 'town',
+        nextWeather,
+      ) * 100,
+    );
+
     set({
       save: {
         ...save,
         food: project.meta.rules.requireFoodOnRest ? save.food - 1 : save.food,
         day: save.day + 1,
+        weather: nextWeather,
         bank: {
           gold: bank.gold + goldInterest,
           gems: bank.gems + gemInterest,
@@ -978,8 +994,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       },
       systemMessage:
         goldInterest > 0 || gemInterest > 0
-          ? `隊伍紮營休息了一晚（生命/法力已恢復，銀行產生利息 +${goldInterest} 金幣、+${gemInterest} 寶石）。`
-          : '隊伍紮營休息了一晚，生命與法力已完全恢復。',
+          ? `隊伍紮營休息了一晚（今日天氣：${getWeatherLabel(nextWeather)}，能見度 ${nextVisPct}%；銀行利息 +${goldInterest} 金幣、+${gemInterest} 寶石）。`
+          : `隊伍紮營休息了一晚（今日天氣：${getWeatherLabel(nextWeather)}，能見度 ${nextVisPct}%）。`,
     });
   },
 
@@ -1656,6 +1672,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       }
     }
 
+    const currentMap = project.maps.find((m) => m.id === save.mapId);
+    const visibility = getEffectiveVisibility(
+      currentMap?.type ?? 'dungeon',
+      save.weather,
+    );
     const enableDurability = project.meta.rules.enableDurability;
     let nextCombat = performPartyAttack(
       combat,
@@ -1663,6 +1684,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       mode,
       project.database,
       enableDurability,
+      visibility,
     );
     let nextSave = save;
     if (enableDurability) {
@@ -1741,12 +1763,18 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       }
     }
 
+    const currentMap = project.maps.find((m) => m.id === save.mapId);
+    const visibility = getEffectiveVisibility(
+      currentMap?.type ?? 'dungeon',
+      save.weather,
+    );
     const res = performPartySpell(
       combat,
       member,
       spell,
       save.party,
       project.database,
+      visibility,
     );
     let nextCombat = res.combat;
     let nextSave = { ...save, party: res.party };

@@ -15,6 +15,7 @@ interface CombatOverlayProps {
   database: Database;
   facingEnemy: boolean;
   lineOfSightBlockedBy?: 'wall' | 'forest' | 'mountain';
+  visibility?: number;
   enableDurability?: boolean;
   onAttack: (mode: 'melee' | 'ranged') => void;
   onCastSpell: (spellId: string) => void;
@@ -29,6 +30,7 @@ export function CombatOverlay({
   database,
   facingEnemy,
   lineOfSightBlockedBy,
+  visibility = 1.0,
   enableDurability = false,
   onAttack,
   onCastSpell,
@@ -194,6 +196,11 @@ export function CombatOverlay({
           {blockedLabel && (
             <span style={{ color: '#f87171', marginLeft: 8 }}>
               [視線受{blockedLabel}阻擋，無法攻擊]
+            </span>
+          )}
+          {visibility < 1 && (
+            <span style={{ color: '#94a3b8', marginLeft: 8 }}>
+              [能見度 {Math.round(visibility * 100)}%]
             </span>
           )}
         </strong>

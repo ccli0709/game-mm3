@@ -200,6 +200,7 @@ export function performPartyAttack(
   mode: 'melee' | 'ranged',
   db: Database,
   enableDurability = false,
+  visibility = 1.0,
 ): CombatState {
   const aliveEnemies = combat.enemies.filter((e) => e.hp > 0);
   if (aliveEnemies.length === 0) return combat;
@@ -230,11 +231,29 @@ export function performPartyAttack(
   const classDef = db.classes.find((c) => c.id === member.classId);
   const classAtkBonus = classDef?.attackBonuses?.[mode] ?? 0;
 
-  const dmg = calculatePhysicalDamage(
+  if (mode === 'ranged' && visibility < 1 && Math.random() < (1 - visibility) * 0.4) {
+    return {
+      ...combat,
+      logs: [
+        ...combat.logs,
+        `${member.name} 的遠距射擊受能見度（${Math.round(visibility * 100)}%）影響偏離目標！`,
+      ],
+      recentFx: [
+        ...combat.recentFx.slice(-5),
+        nextFx('party', member.id, mode),
+      ],
+    };
+  }
+
+  const baseDmg = calculatePhysicalDamage(
     weapon.damage + classAtkBonus,
     mode === 'ranged' ? member.stats.accuracy : member.stats.might,
     enemy.armorClass,
   );
+  const dmg =
+    mode === 'ranged' && visibility < 1
+      ? Math.max(1, Math.floor(baseDmg * visibility))
+      : baseDmg;
   const newHp = Math.max(0, enemy.hp - dmg);
   const updatedEnemies = combat.enemies.map((e) =>
     e.instanceId === enemy.instanceId ? { ...e, hp: newHp } : e,
@@ -262,6 +281,7 @@ export function performPartySpell(
   spell: SpellDef,
   party: PartyMember[],
   db?: Database,
+  visibility = 1.0,
 ): { combat: CombatState; party: PartyMember[] } {
   if (caster.sp.current < spell.spCost) {
     return {
@@ -306,11 +326,21 @@ export function performPartySpell(
     const elemTag = elementAffix ? `（${elementAffix.name}）` : '';
 
     for (const t of targets) {
-      const dmg =
+      if (visibility < 1 && Math.random() < (1 - visibility) * 0.4) {
+        logs.push(
+          `${caster.name} 的「${spell.name}」受能見度（${Math.round(visibility * 100)}%）影響未能命中 ${t.name}！`,
+        );
+        continue;
+      }
+      const rawSpellDmg =
         spell.power +
         elemDmgBonus +
         classMagicBonus +
         Math.floor(caster.stats.intelligence / 3);
+      const dmg =
+        visibility < 1
+          ? Math.max(1, Math.floor(rawSpellDmg * visibility))
+          : rawSpellDmg;
       nextEnemies = nextEnemies.map((e) =>
         e.instanceId === t.instanceId ? { ...e, hp: Math.max(0, e.hp - dmg) } : e,
       );
@@ -398,7 +428,7 @@ export function performEnemyTurn(
   combat: CombatState,
   enemyId: string,
   party: PartyMember[],
-  options?: { db?: Database; enableDurability?: boolean },
+  options?: { db?: Database; enableDurability?: boolean; visibility?: number },
 ): EnemyTurnResult {
   const enemy = combat.enemies.find((e) => e.instanceId === enemyId && e.hp > 0);
   const aliveParty = party.filter((m) => m.hp.current > 0);
@@ -418,7 +448,32 @@ export function performEnemyTurn(
   const target = aliveParty[Math.floor(Math.random() * aliveParty.length)];
   const isDefending = combat.defendingPartyIds.includes(target.id);
 
-  const rawDmg = combat.distance >= 2 ? enemy.rangedDamage : enemy.meleeDamage;
+  const visibility = options?.visibility ?? 1.0;
+  const affectedByVis =
+    visibility < 1 && (combat.distance >= 2 || enemy.attackElement !== 'physical');
+  if (affectedByVis && Math.random() < (1 - visibility) * 0.4) {
+    const attackType: CombatAttackType = combat.distance >= 2 ? 'ranged' : 'melee';
+    return {
+      combat: {
+        ...combat,
+        logs: [
+          ...combat.logs,
+          `${enemy.name} 的攻擊受能見度（${Math.round(visibility * 100)}%）影響落空！`,
+        ],
+        recentFx: [
+          ...combat.recentFx.slice(-5),
+          nextFx('enemy', enemy.instanceId, attackType),
+        ],
+      },
+      party,
+      shouldAdvanceOneTile: false,
+    };
+  }
+
+  const baseRawDmg = combat.distance >= 2 ? enemy.rangedDamage : enemy.meleeDamage;
+  const rawDmg = affectedByVis
+    ? Math.max(1, Math.floor(baseRawDmg * visibility))
+    : baseRawDmg;
   const armorBonus =
     options?.db && enemy.attackElement === 'physical'
       ? getMemberEffectiveArmorBonus(
