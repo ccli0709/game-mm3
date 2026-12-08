@@ -16151,6 +16151,45 @@
           "rarity": 15
         }
       ]
+    },
+    {
+      "id": "evt_1796769821676",
+      "name": "事件 (7, 11)",
+      "mapId": "town_fountain",
+      "x": 7,
+      "y": 11,
+      "trigger": "on_interact",
+      "repeatable": true,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "show_dialog",
+          "speaker": "村民",
+          "text": "延著石板路往南走，可以出城。"
+        }
+      ],
+      "spriteAssetId": "npc_villager_male"
+    },
+    {
+      "id": "evt_1796769880460",
+      "name": "事件 (8, 15)",
+      "mapId": "town_fountain",
+      "x": 8,
+      "y": 15,
+      "trigger": "on_interact",
+      "repeatable": true,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "teleport",
+          "mapId": "map_1796662823925",
+          "x": 0,
+          "y": 0,
+          "confirmText": "是否出城？"
+        }
+      ]
     }
   ],
   "quests": [
