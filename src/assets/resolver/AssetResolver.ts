@@ -120,6 +120,21 @@ const BUILTIN_GENERATORS: Record<string, PixelDrawFn> = {
       }
     }
   },
+  wall_mountain: (ctx, s) => {
+    ctx.fillStyle = '#5c4b3b';
+    ctx.fillRect(0, 0, s, s);
+    // 岩層與山脊陰影
+    ctx.fillStyle = '#47392c';
+    ctx.fillRect(0, s - 10, s, 10);
+    ctx.fillRect(3, 8, 9, 14);
+    ctx.fillRect(18, 6, 11, 16);
+    ctx.fillStyle = '#786654';
+    ctx.fillRect(5, 6, 6, 4);
+    ctx.fillRect(20, 4, 7, 4);
+    ctx.fillStyle = '#8b95a5';
+    ctx.fillRect(6, 4, 4, 2);
+    ctx.fillRect(21, 2, 5, 2);
+  },
   wall_town: (ctx, s) => {
     ctx.fillStyle = '#b89f78';
     ctx.fillRect(0, 0, s, s);
@@ -553,6 +568,7 @@ export const BUILTIN_ASSET_CATALOG: BuiltinAssetEntry[] = [
   { id: 'monster_skeleton', name: '怪物 - 地窖骷髏兵', category: 'monster' },
   { id: 'monster_ghost', name: '怪物 - 地窖幽靈', category: 'monster' },
   { id: 'wall_stone', name: '牆面 - 地下城石牆', category: 'wall' },
+  { id: 'wall_mountain', name: '牆面 - 野外山壁', category: 'wall' },
   { id: 'wall_town', name: '牆面 - 城鎮木屋牆', category: 'wall' },
   { id: 'wall_door', name: '牆面 - 木門', category: 'wall' },
   { id: 'floor_grass', name: '地板 - 草地', category: 'floor' },

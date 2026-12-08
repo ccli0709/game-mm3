@@ -92,9 +92,9 @@ export function generateMapFromTemplate(
 
   const wallTex =
     opts.type === 'town'
-      ? 'wall_brick'
+      ? 'wall_town'
       : opts.type === 'outdoor'
-        ? 'wall_wood'
+        ? 'wall_mountain'
         : 'wall_stone';
 
   const tiles: TileData[][] = Array.from({ length: height }, (_, y) =>

@@ -255,6 +255,157 @@ export function hasLineOfSight(
   return { clear: true };
 }
 
+/** 同步所有野外地圖的四向邊界：相鄰有野外地圖則無邊界（none），無相鄰則預設為山壁（wall + wall_mountain） */
+export function syncOutdoorWorldBorders(maps: MapData[]): MapData[] {
+  const byCoord = new Map<string, MapData>();
+  for (const m of maps) {
+    if (m.type === 'outdoor' && m.worldCoord) {
+      byCoord.set(`${m.worldCoord.gx},${m.worldCoord.gy}`, m);
+    }
+  }
+
+  return maps.map((m) => {
+    if (m.type !== 'outdoor') return m;
+    const gx = m.worldCoord?.gx;
+    const gy = m.worldCoord?.gy;
+    const hasN = gx !== undefined && gy !== undefined && byCoord.has(`${gx},${gy - 1}`);
+    const hasE = gx !== undefined && gy !== undefined && byCoord.has(`${gx + 1},${gy}`);
+    const hasS = gx !== undefined && gy !== undefined && byCoord.has(`${gx},${gy + 1}`);
+    const hasW = gx !== undefined && gy !== undefined && byCoord.has(`${gx - 1},${gy}`);
+
+    const tiles = m.tiles.map((row, y) =>
+      row.map((tile, x) => {
+        const isN = y === 0;
+        const isS = y === m.height - 1;
+        const isW = x === 0;
+        const isE = x === m.width - 1;
+        if (!isN && !isS && !isW && !isE) return tile;
+
+        const nextEdges = { ...tile.edges };
+        let wallTex = tile.wallTextureId;
+        if (isN) {
+          nextEdges.N = hasN ? 'none' : 'wall';
+          if (!hasN) wallTex = 'wall_mountain';
+        }
+        if (isS) {
+          nextEdges.S = hasS ? 'none' : 'wall';
+          if (!hasS) wallTex = 'wall_mountain';
+        }
+        if (isW) {
+          nextEdges.W = hasW ? 'none' : 'wall';
+          if (!hasW) wallTex = 'wall_mountain';
+        }
+        if (isE) {
+          nextEdges.E = hasE ? 'none' : 'wall';
+          if (!hasE) wallTex = 'wall_mountain';
+        }
+
+        return { ...tile, edges: nextEdges, wallTextureId: wallTex };
+      }),
+    );
+
+    return { ...m, tiles };
+  });
+}
+
+function scaleEdgeCoord(coord: number, fromSize: number, toSize: number): number {
+  if (fromSize <= 1 || toSize <= 1) return 0;
+  return Math.min(
+    toSize - 1,
+    Math.max(0, Math.round((coord / (fromSize - 1)) * (toSize - 1))),
+  );
+}
+
+export interface SeamlessOutdoorResult {
+  transitioned: boolean;
+  targetMap?: MapData;
+  position?: Position;
+  blockedReason?: string;
+}
+
+/** 野外地圖跨圖無縫傳送判定：無需提示直接傳送至相鄰野外地圖的對應邊界座標 */
+export function trySeamlessOutdoorTransition(
+  maps: MapData[],
+  currentMap: MapData,
+  from: Position,
+  moveDir: Facing,
+  party: PartyMember[],
+  options?: { walkOnWater?: boolean; etherealize?: boolean },
+): SeamlessOutdoorResult {
+  if (currentMap.type !== 'outdoor' || !currentMap.worldCoord) {
+    return { transitioned: false };
+  }
+
+  const { dx, dy } = DELTA[moveDir];
+  const nx = from.x + dx;
+  const ny = from.y + dy;
+  if (nx >= 0 && ny >= 0 && nx < currentMap.width && ny < currentMap.height) {
+    return { transitioned: false };
+  }
+
+  const currentTile = currentMap.tiles[from.y]?.[from.x];
+  if (!currentTile) return { transitioned: false };
+  const outEdge = currentTile.edges[moveDir];
+  if (isEdgeBlocked(outEdge) && !options?.etherealize) {
+    return { transitioned: false };
+  }
+
+  const targetGx = currentMap.worldCoord.gx + dx;
+  const targetGy = currentMap.worldCoord.gy + dy;
+  const targetMap = maps.find(
+    (m) =>
+      m.type === 'outdoor' &&
+      m.worldCoord?.gx === targetGx &&
+      m.worldCoord?.gy === targetGy,
+  );
+  if (!targetMap) return { transitioned: false };
+
+  let tx = 0;
+  let ty = 0;
+  if (moveDir === 'N') {
+    tx = scaleEdgeCoord(from.x, currentMap.width, targetMap.width);
+    ty = targetMap.height - 1;
+  } else if (moveDir === 'S') {
+    tx = scaleEdgeCoord(from.x, currentMap.width, targetMap.width);
+    ty = 0;
+  } else if (moveDir === 'W') {
+    tx = targetMap.width - 1;
+    ty = scaleEdgeCoord(from.y, currentMap.height, targetMap.height);
+  } else {
+    tx = 0;
+    ty = scaleEdgeCoord(from.y, currentMap.height, targetMap.height);
+  }
+
+  const targetTile = targetMap.tiles[ty]?.[tx];
+  if (!targetTile) return { transitioned: false };
+
+  const inEdge = targetTile.edges[OPPOSITE_EDGE[moveDir]];
+  if (isEdgeBlocked(inEdge) && !options?.etherealize) {
+    return { transitioned: false, blockedReason: '相鄰地圖邊界被山壁擋住了。' };
+  }
+
+  if (targetTile.floorType === 'water' && !options?.walkOnWater) {
+    return {
+      transitioned: false,
+      blockedReason: '相鄰地圖邊界為深水海域，需施放「水上飄」才可通行！',
+    };
+  }
+
+  if (targetTile.requiredSkillId) {
+    const hasSkill = party.some(
+      (m) => m.status !== 'dead' && m.skillIds.includes(targetTile.requiredSkillId!),
+    );
+    if (!hasSkill) {
+      return {
+        transitioned: false,
+        blockedReason: '隊伍缺乏通過相鄰地圖邊界所需的技能！',
+      };
+    }
+  }
+
+  return { transitioned: true, targetMap, position: { x: tx, y: ty } };
+}
+
 export interface BashResult {
   success: boolean;
   openedEdge?: { x: number; y: number; edge: Facing };

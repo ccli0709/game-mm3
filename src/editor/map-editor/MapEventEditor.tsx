@@ -1,14 +1,25 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, GitFork, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  GitFork,
+  Globe,
+  Play,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import type {
   EdgeType,
   FloorType,
   MapData,
   ProjectData,
 } from '../../core/index.ts';
+import { syncOutdoorWorldBorders } from '../../engine/index.ts';
 import { EventBlockEditor } from './EventBlockEditor.tsx';
 import { generateMapFromTemplate } from './mapGenerator.ts';
 import { MapGraphViewerModal } from './MapGraphViewerModal.tsx';
+import { WorldMapEditorModal } from './WorldMapEditorModal.tsx';
 
 type MapType = MapData['type'];
 
@@ -73,6 +84,7 @@ export function MapEventEditor({
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showGraphModal, setShowGraphModal] = useState(false);
+  const [showWorldMapModal, setShowWorldMapModal] = useState(false);
   const [pendingDeleteMap, setPendingDeleteMap] = useState<MapData | null>(null);
   const [modalMode, setModalMode] = useState<'create' | 'regenerate'>('create');
   const [newMapType, setNewMapType] = useState<MapType>('outdoor');
@@ -228,7 +240,7 @@ export function MapEventEditor({
     const fallbackMap = remainingMaps[0];
     onUpdateProject((prev) => ({
       ...prev,
-      maps: prev.maps.filter((m) => m.id !== targetId),
+      maps: syncOutdoorWorldBorders(prev.maps.filter((m) => m.id !== targetId)),
       events: prev.events.filter((e) => e.mapId !== targetId),
       meta:
         prev.meta.startMapId === targetId && fallbackMap
@@ -275,6 +287,15 @@ export function MapEventEditor({
           <div className="panel-title">
             <span>地圖列表</span>
             <div style={{ display: 'flex', gap: 4 }}>
+              <button
+                type="button"
+                className="btn"
+                title="拖拉配置野外世界地圖"
+                style={{ padding: '2px 6px', fontSize: 11 }}
+                onClick={() => setShowWorldMapModal(true)}
+              >
+                <Globe size={12} /> 世界
+              </button>
               <button
                 type="button"
                 className="btn"
@@ -923,6 +944,18 @@ export function MapEventEditor({
             setSelectedTile({ x: 0, y: 0 });
           }}
           onClose={() => setShowGraphModal(false)}
+        />
+      )}
+
+      {showWorldMapModal && (
+        <WorldMapEditorModal
+          project={project}
+          onUpdateProject={onUpdateProject}
+          onSelectMap={(mapId) => {
+            setSelectedMapId(mapId);
+            setSelectedTile({ x: 0, y: 0 });
+          }}
+          onClose={() => setShowWorldMapModal(false)}
         />
       )}
 

@@ -15,7 +15,7 @@ export function createStarterSaveState(project: ProjectData): SaveState {
   return {
     mapId: project.meta.startMapId,
     position: { ...project.meta.startPosition },
-    gold: 200,
+    gold: 500,
     gems: 10,
     bank: { gold: 0, gems: 0 },
     food: 20,
@@ -37,7 +37,7 @@ export function createStarterSaveState(project: ProjectData): SaveState {
         classId: 'knight',
         isHireling: false,
         level: 1,
-        xp: 0,
+        xp: 120,
         hp: { current: 26, max: 26 },
         sp: { current: 0, max: 0 },
         stats: {
@@ -66,7 +66,7 @@ export function createStarterSaveState(project: ProjectData): SaveState {
         classId: 'archer',
         isHireling: false,
         level: 1,
-        xp: 0,
+        xp: 120,
         hp: { current: 18, max: 18 },
         sp: { current: 6, max: 6 },
         stats: {
@@ -94,7 +94,7 @@ export function createStarterSaveState(project: ProjectData): SaveState {
         classId: 'cleric',
         isHireling: false,
         level: 1,
-        xp: 0,
+        xp: 120,
         hp: { current: 20, max: 20 },
         sp: { current: 12, max: 12 },
         stats: {
@@ -122,7 +122,7 @@ export function createStarterSaveState(project: ProjectData): SaveState {
         classId: 'sorcerer',
         isHireling: false,
         level: 1,
-        xp: 0,
+        xp: 120,
         hp: { current: 14, max: 14 },
         sp: { current: 16, max: 16 },
         stats: {

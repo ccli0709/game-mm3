@@ -45,6 +45,7 @@ import {
   performPartySpell,
   tryBashDoor,
   tryMoveInDirection,
+  trySeamlessOutdoorTransition,
   turnLeft,
   turnRight,
   type CombatState,
@@ -682,8 +683,40 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       walkOnWater: Boolean(save.activeBuffs?.walkOnWater),
     });
     if (!result.moved) {
+      const seamless = trySeamlessOutdoorTransition(
+        project.maps,
+        map,
+        save.position,
+        moveFacing,
+        save.party,
+        { walkOnWater: Boolean(save.activeBuffs?.walkOnWater) },
+      );
+      if (seamless.transitioned && seamless.targetMap && seamless.position) {
+        const targetMap = seamless.targetMap;
+        const exploredTarget = computeExploredTiles(
+          targetMap,
+          seamless.position,
+          save.position.facing,
+          save.exploredTiles[targetMap.id] ?? [],
+        );
+        set({
+          save: {
+            ...save,
+            mapId: targetMap.id,
+            position: { ...seamless.position, facing: save.position.facing },
+            exploredTiles: {
+              ...save.exploredTiles,
+              [targetMap.id]: exploredTarget,
+            },
+          },
+          combat: null,
+          systemMessage: `進入「${targetMap.name}」`,
+        });
+        return;
+      }
+
       set({
-        systemMessage: result.blockedReason ?? '無法前進。',
+        systemMessage: seamless.blockedReason ?? result.blockedReason ?? '無法前進。',
         bumpEvent: { id: Date.now(), dir: moveFacing },
       });
       return;
@@ -1360,13 +1393,23 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     if (!classDef) return;
 
     const nextLevel = member.level + 1;
-    const nextMaxHp = calculateMaxHp(nextLevel, member.stats.endurance, classDef);
-    const nextMaxSp = calculateMaxSp(
-      nextLevel,
-      member.stats.intelligence,
-      member.stats.personality,
-      classDef,
-    );
+    // 依職業優勢主屬性提升 1 點基本屬性（偶數等級額外 +1 體質）
+    const primaryStatOrder = Object.entries(classDef.baseStats ?? {})
+      .filter(([, v]) => (v ?? 0) > 0)
+      .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
+      .map(([k]) => k as keyof typeof member.stats);
+    const mainStat = primaryStatOrder[0] ?? 'might';
+    const nextStats = { ...member.stats };
+    nextStats[mainStat] += 1;
+    if (nextLevel % 2 === 0) {
+      nextStats.endurance += 1;
+    }
+    const nextMaxHp = calculateMaxHp(nextLevel, nextStats.endurance, classDef);
+    const nextMaxSp = classDef.canUseMagic
+      ? calculateMaxSp(nextLevel, nextStats.intelligence, nextStats.personality, classDef)
+      : 0;
+    const hpGain = Math.max(0, nextMaxHp - member.hp.max);
+    const spGain = Math.max(0, nextMaxSp - member.sp.max);
 
     set({
       save: {
@@ -1378,13 +1421,14 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
                 ...m,
                 level: nextLevel,
                 xp: m.xp - reqXp,
+                stats: nextStats,
                 hp: { current: nextMaxHp, max: nextMaxHp },
                 sp: { current: nextMaxSp, max: nextMaxSp },
               }
             : m,
         ),
       },
-      systemMessage: `恭喜！${member.name} 晉升至 Lv.${nextLevel}！`,
+      systemMessage: `恭喜！${member.name} 晉升至 Lv.${nextLevel}！（HP +${hpGain}${spGain > 0 ? `、SP +${spGain}` : ''}、主屬性提升）`,
     });
   },
 

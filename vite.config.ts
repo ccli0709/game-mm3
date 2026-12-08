@@ -53,4 +53,23 @@ function saveStarterProjectPlugin(): Plugin {
 export default defineConfig({
   base: process.env.VITE_BASE_PATH ?? './',
   plugins: [react(), saveStarterProjectPlugin()],
+  build: {
+    chunkSizeWarningLimit: 700,
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/three')) return 'three';
+          if (id.includes('node_modules/lucide-react')) return 'icons';
+          if (
+            id.includes('node_modules/react') ||
+            id.includes('node_modules/zustand') ||
+            id.includes('node_modules/zod')
+          ) {
+            return 'vendor';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
 });

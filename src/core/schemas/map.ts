@@ -65,6 +65,12 @@ export const MapDataSchema = z.object({
   width: z.number().int().min(1).max(64),
   height: z.number().int().min(1).max(64),
   ambientLight: z.number().min(0).max(1).default(1),
+  worldCoord: z
+    .object({
+      gx: z.number().int(),
+      gy: z.number().int(),
+    })
+    .optional(),
   tiles: z.array(z.array(TileDataSchema)),
   spawns: z.array(MonsterSpawnSchema).default([]),
 });
