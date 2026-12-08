@@ -81,7 +81,7 @@ test('tryMoveInDirection 應支援水上飄與穿透術', () => {
   );
 });
 
-test('syncOutdoorWorldBorders 與 trySeamlessOutdoorTransition 應正確同步山壁與無縫跨圖', () => {
+test('syncOutdoorWorldBorders 與 trySeamlessOutdoorTransition 應正確同步深海邊界與無縫跨圖', () => {
   const mapA: MapData = {
     ...makeOpenMap(4, 4),
     id: 'out_a',
@@ -99,11 +99,15 @@ test('syncOutdoorWorldBorders 與 trySeamlessOutdoorTransition 應正確同步�
   const a = synced[0];
   const b = synced[1];
 
-  // 相鄰東西邊無邊界，其餘外圍邊界預設為山壁
+  // 相鄰東西邊與外圍邊界皆保留正常地形與無牆邊界，跨出無相鄰的深海邊界會被阻擋
   assert.equal(a.tiles[1][3].edges.E, 'none');
   assert.equal(b.tiles[1][0].edges.W, 'none');
-  assert.equal(a.tiles[0][1].edges.N, 'wall');
-  assert.equal(a.tiles[0][1].wallTextureId, 'wall_mountain');
+  assert.equal(a.tiles[0][1].floorType, 'grass');
+  assert.equal(a.tiles[0][1].impassable, undefined);
+  assert.equal(
+    tryMoveInDirection(a, { x: 1, y: 0 }, 'N', [], { walkOnWater: true }).moved,
+    false,
+  );
 
   // 從 A 東邊 (3, 2) 往東移動，無需提示直接傳送至 B 的對應西邊 (0, 2)
   const cross = trySeamlessOutdoorTransition(synced, a, { x: 3, y: 2 }, 'E', []);
@@ -111,7 +115,7 @@ test('syncOutdoorWorldBorders 與 trySeamlessOutdoorTransition 應正確同步�
   assert.equal(cross.targetMap?.id, 'out_b');
   assert.deepEqual(cross.position, { x: 0, y: 2 });
 
-  // 往北撞到山壁不會跨圖
+  // 往北跨出無相鄰地圖的深海邊界不會跨圖
   const blocked = trySeamlessOutdoorTransition(synced, a, { x: 1, y: 0 }, 'N', []);
   assert.equal(blocked.transitioned, false);
 });

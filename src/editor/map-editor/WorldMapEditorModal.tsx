@@ -93,7 +93,7 @@ export function WorldMapEditorModal({
               野外世界地圖編輯器（拖拉配置區域）
             </h3>
             <div style={{ fontSize: 11, color: '#9aa3b2' }}>
-              將野外地圖拖曳至網格即可相連：相鄰邊界自動暢通（無須提示直接跨圖），無相鄰側自動設為山壁。
+              將野外地圖拖曳至網格即可相連：相鄰邊界自動暢通（無須提示直接跨圖），無相鄰側維持為不可前往的深海海域。
             </div>
           </div>
           <button type="button" className="btn" onClick={onClose}>
@@ -213,16 +213,16 @@ export function WorldMapEditorModal({
                       minHeight: 74,
                       background: m ? '#17221b' : '#11151f',
                       borderTop: m
-                        ? `3px solid ${hasN ? '#4ade80' : '#78563a'}`
+                        ? `3px solid ${hasN ? '#4ade80' : '#38bdf8'}`
                         : '1px dashed #2d3548',
                       borderRight: m
-                        ? `3px solid ${hasE ? '#4ade80' : '#78563a'}`
+                        ? `3px solid ${hasE ? '#4ade80' : '#38bdf8'}`
                         : '1px dashed #2d3548',
                       borderBottom: m
-                        ? `3px solid ${hasS ? '#4ade80' : '#78563a'}`
+                        ? `3px solid ${hasS ? '#4ade80' : '#38bdf8'}`
                         : '1px dashed #2d3548',
                       borderLeft: m
-                        ? `3px solid ${hasW ? '#4ade80' : '#78563a'}`
+                        ? `3px solid ${hasW ? '#4ade80' : '#38bdf8'}`
                         : '1px dashed #2d3548',
                       outline:
                         dragOverKey === key ? '2px solid #38bdf8' : 'none',

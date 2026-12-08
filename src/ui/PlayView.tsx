@@ -175,6 +175,7 @@ export function PlayView() {
         {viewportHitFx && <div className="fx-blood-overlay" />}
         <FirstPersonViewport
           map={currentMap}
+          allMaps={project.maps}
           position={save.position}
           monsters={project.database.monsters}
           events={project.events}

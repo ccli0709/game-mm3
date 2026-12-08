@@ -75,7 +75,14 @@ export function tryMoveInDirection(
 
   // 2. 檢查地圖邊界
   if (nx < 0 || nx >= map.width || ny < 0 || ny >= map.height) {
-    return { moved: false, position: from, blockedReason: '已抵達地圖邊界。' };
+    return {
+      moved: false,
+      position: from,
+      blockedReason:
+        map.type === 'outdoor'
+          ? '前方為無盡深海，無法繼續前進！'
+          : '已抵達地圖邊界。',
+    };
   }
 
   const targetTile = map.tiles[ny][nx];
@@ -90,7 +97,14 @@ export function tryMoveInDirection(
     };
   }
 
-  // 4. 水域地形檢查（需「水上飄」法術）
+  // 4. 不可通行邊界（如無盡深海）與水域地形檢查
+  if (targetTile.impassable) {
+    return {
+      moved: false,
+      position: from,
+      blockedReason: '前方為無盡深海，無法繼續前進！',
+    };
+  }
   if (targetTile.floorType === 'water' && !options?.walkOnWater) {
     return {
       moved: false,
@@ -255,23 +269,10 @@ export function hasLineOfSight(
   return { clear: true };
 }
 
-/** 同步所有野外地圖的四向邊界：相鄰有野外地圖則無邊界（none），無相鄰則預設為山壁（wall + wall_mountain） */
+/** 同步所有野外地圖的四向邊界為開放（無相鄰地圖時由 3D 渲染延伸深海地形並阻擋跨出邊界） */
 export function syncOutdoorWorldBorders(maps: MapData[]): MapData[] {
-  const byCoord = new Map<string, MapData>();
-  for (const m of maps) {
-    if (m.type === 'outdoor' && m.worldCoord) {
-      byCoord.set(`${m.worldCoord.gx},${m.worldCoord.gy}`, m);
-    }
-  }
-
   return maps.map((m) => {
     if (m.type !== 'outdoor') return m;
-    const gx = m.worldCoord?.gx;
-    const gy = m.worldCoord?.gy;
-    const hasN = gx !== undefined && gy !== undefined && byCoord.has(`${gx},${gy - 1}`);
-    const hasE = gx !== undefined && gy !== undefined && byCoord.has(`${gx + 1},${gy}`);
-    const hasS = gx !== undefined && gy !== undefined && byCoord.has(`${gx},${gy + 1}`);
-    const hasW = gx !== undefined && gy !== undefined && byCoord.has(`${gx - 1},${gy}`);
 
     const tiles = m.tiles.map((row, y) =>
       row.map((tile, x) => {
@@ -282,25 +283,22 @@ export function syncOutdoorWorldBorders(maps: MapData[]): MapData[] {
         if (!isN && !isS && !isW && !isE) return tile;
 
         const nextEdges = { ...tile.edges };
-        let wallTex = tile.wallTextureId;
-        if (isN) {
-          nextEdges.N = hasN ? 'none' : 'wall';
-          if (!hasN) wallTex = 'wall_mountain';
-        }
-        if (isS) {
-          nextEdges.S = hasS ? 'none' : 'wall';
-          if (!hasS) wallTex = 'wall_mountain';
-        }
-        if (isW) {
-          nextEdges.W = hasW ? 'none' : 'wall';
-          if (!hasW) wallTex = 'wall_mountain';
-        }
-        if (isE) {
-          nextEdges.E = hasE ? 'none' : 'wall';
-          if (!hasE) wallTex = 'wall_mountain';
+        if (isN) nextEdges.N = 'none';
+        if (isS) nextEdges.S = 'none';
+        if (isW) nextEdges.W = 'none';
+        if (isE) nextEdges.E = 'none';
+
+        if (tile.impassable) {
+          return {
+            ...tile,
+            floorType: 'grass' as const,
+            floorTextureId: 'floor_grass',
+            impassable: undefined,
+            edges: nextEdges,
+          };
         }
 
-        return { ...tile, edges: nextEdges, wallTextureId: wallTex };
+        return { ...tile, edges: nextEdges };
       }),
     );
 
@@ -381,7 +379,11 @@ export function trySeamlessOutdoorTransition(
 
   const inEdge = targetTile.edges[OPPOSITE_EDGE[moveDir]];
   if (isEdgeBlocked(inEdge) && !options?.etherealize) {
-    return { transitioned: false, blockedReason: '相鄰地圖邊界被山壁擋住了。' };
+    return { transitioned: false, blockedReason: '相鄰地圖邊界被阻擋了。' };
+  }
+
+  if (targetTile.impassable) {
+    return { transitioned: false, blockedReason: '相鄰地圖邊界為無盡深海，無法前進！' };
   }
 
   if (targetTile.floorType === 'water' && !options?.walkOnWater) {

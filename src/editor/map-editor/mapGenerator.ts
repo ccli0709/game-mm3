@@ -116,10 +116,10 @@ export function generateMapFromTemplate(
           else if (r < 0.24) floor = 'mountain';
         }
         return makeTile(floor, wallTex, {
-          N: isBorderN ? 'wall' : 'none',
-          S: isBorderS ? 'wall' : 'none',
-          W: isBorderW ? 'wall' : 'none',
-          E: isBorderE ? 'wall' : 'none',
+          N: 'none',
+          S: 'none',
+          W: 'none',
+          E: 'none',
         });
       }
 

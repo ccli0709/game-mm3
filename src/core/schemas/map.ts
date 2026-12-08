@@ -46,6 +46,7 @@ export const TileDataSchema = z.object({
   }),
   requiredSkillId: z.string().optional(),
   damageOnStep: z.number().int().min(0).optional(),
+  impassable: z.boolean().optional(),
   teleportTarget: TeleportTargetSchema.optional(),
 });
 

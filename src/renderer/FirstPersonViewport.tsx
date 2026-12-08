@@ -12,6 +12,7 @@ import { assetResolver } from '../assets/index.ts';
 
 interface FirstPersonViewportProps {
   map: MapData;
+  allMaps?: MapData[];
   position: { x: number; y: number; facing: Facing };
   monsters: MonsterDef[];
   events: EventData[];
@@ -48,6 +49,7 @@ function lerpAngle(current: number, target: number, alpha: number): number {
 
 export function FirstPersonViewport({
   map,
+  allMaps,
   position,
   monsters,
   events,
@@ -176,15 +178,38 @@ export function FirstPersonViewport({
     const floorGeo = new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
     const wallGeo = new THREE.PlaneGeometry(TILE_SIZE, WALL_HEIGHT);
     const createdMaterials: THREE.Material[] = [];
+    const matCache = new Map<string, THREE.Material>();
 
     const getMat = (texId: string, doubleSide = false) => {
+      const cacheKey = `${texId}_${doubleSide ? '1' : '0'}`;
+      const cached = matCache.get(cacheKey);
+      if (cached) return cached;
       const tex = assetResolver.getThreeTexture(texId);
       const mat = new THREE.MeshLambertMaterial({
         map: tex,
         side: doubleSide ? THREE.DoubleSide : THREE.FrontSide,
       });
       createdMaterials.push(mat);
+      matCache.set(cacheKey, mat);
       return mat;
+    };
+
+    const addEdge = (
+      edgeType: string,
+      wallTextureId: string,
+      px: number,
+      pz: number,
+      rotY: number,
+    ) => {
+      if (edgeType === 'none') return;
+      const texId =
+        edgeType === 'door' || edgeType === 'locked_door'
+          ? 'wall_door'
+          : wallTextureId;
+      const mesh = new THREE.Mesh(wallGeo, getMat(texId, true));
+      mesh.position.set(px, WALL_HEIGHT / 2, pz);
+      mesh.rotation.y = rotY;
+      scene.add(mesh);
     };
 
     for (let y = 0; y < map.height; y++) {
@@ -207,28 +232,92 @@ export function FirstPersonViewport({
           scene.add(ceilMesh);
         }
 
-        // 四向牆壁或門
-        const addEdge = (
-          edgeType: string,
-          px: number,
-          pz: number,
-          rotY: number,
-        ) => {
-          if (edgeType === 'none') return;
-          const texId =
-            edgeType === 'door' || edgeType === 'locked_door'
-              ? 'wall_door'
-              : tile.wallTextureId;
-          const mesh = new THREE.Mesh(wallGeo, getMat(texId, true));
-          mesh.position.set(px, WALL_HEIGHT / 2, pz);
-          mesh.rotation.y = rotY;
-          scene.add(mesh);
-        };
+        // 四向牆壁或門（野外地圖最外圍邊界不繪製舊有山壁，改由外側延展渲染深海或相鄰地圖）
+        const skipOuterN = map.type === 'outdoor' && y === 0;
+        const skipOuterS = map.type === 'outdoor' && y === map.height - 1;
+        const skipOuterW = map.type === 'outdoor' && x === 0;
+        const skipOuterE = map.type === 'outdoor' && x === map.width - 1;
+        if (!skipOuterN) addEdge(tile.edges.N, tile.wallTextureId, cx, cz - TILE_SIZE / 2, 0);
+        if (!skipOuterS) addEdge(tile.edges.S, tile.wallTextureId, cx, cz + TILE_SIZE / 2, Math.PI);
+        if (!skipOuterW) addEdge(tile.edges.W, tile.wallTextureId, cx - TILE_SIZE / 2, cz, Math.PI / 2);
+        if (!skipOuterE) addEdge(tile.edges.E, tile.wallTextureId, cx + TILE_SIZE / 2, cz, -Math.PI / 2);
+      }
+    }
 
-        addEdge(tile.edges.N, cx, cz - TILE_SIZE / 2, 0);
-        addEdge(tile.edges.S, cx, cz + TILE_SIZE / 2, Math.PI);
-        addEdge(tile.edges.W, cx - TILE_SIZE / 2, cz, Math.PI / 2);
-        addEdge(tile.edges.E, cx + TILE_SIZE / 2, cz, -Math.PI / 2);
+    // 野外地圖外圍延展：相鄰有野外地圖則顯示相鄰地圖地形，無相鄰側則延伸顯示深海海域
+    if (map.type === 'outdoor') {
+      const OUTER_PAD = 8;
+      const wc = map.worldCoord;
+      for (let gy = -OUTER_PAD; gy < map.height + OUTER_PAD; gy++) {
+        for (let gx = -OUTER_PAD; gx < map.width + OUTER_PAD; gx++) {
+          if (gx >= 0 && gx < map.width && gy >= 0 && gy < map.height) continue;
+
+          const dx = gx < 0 ? -1 : gx >= map.width ? 1 : 0;
+          const dy = gy < 0 ? -1 : gy >= map.height ? 1 : 0;
+          const neighbor =
+            wc && allMaps
+              ? allMaps.find(
+                  (m) =>
+                    m.type === 'outdoor' &&
+                    m.worldCoord?.gx === wc.gx + dx &&
+                    m.worldCoord?.gy === wc.gy + dy,
+                )
+              : undefined;
+
+          const cx = gx * TILE_SIZE;
+          const cz = gy * TILE_SIZE;
+
+          if (neighbor) {
+            const nx =
+              dx === -1
+                ? neighbor.width + gx
+                : dx === 1
+                  ? gx - map.width
+                  : Math.min(
+                      neighbor.width - 1,
+                      Math.max(
+                        0,
+                        Math.round(
+                          (gx / Math.max(1, map.width - 1)) *
+                            (neighbor.width - 1),
+                        ),
+                      ),
+                    );
+            const ny =
+              dy === -1
+                ? neighbor.height + gy
+                : dy === 1
+                  ? gy - map.height
+                  : Math.min(
+                      neighbor.height - 1,
+                      Math.max(
+                        0,
+                        Math.round(
+                          (gy / Math.max(1, map.height - 1)) *
+                            (neighbor.height - 1),
+                        ),
+                      ),
+                    );
+            const nTile = neighbor.tiles[ny]?.[nx];
+            const texId = nTile ? nTile.floorTextureId : 'floor_water';
+            const floorMesh = new THREE.Mesh(floorGeo, getMat(texId));
+            floorMesh.rotation.x = -Math.PI / 2;
+            floorMesh.position.set(cx, 0, cz);
+            scene.add(floorMesh);
+
+            if (nTile) {
+              addEdge(nTile.edges.N, nTile.wallTextureId, cx, cz - TILE_SIZE / 2, 0);
+              addEdge(nTile.edges.S, nTile.wallTextureId, cx, cz + TILE_SIZE / 2, Math.PI);
+              addEdge(nTile.edges.W, nTile.wallTextureId, cx - TILE_SIZE / 2, cz, Math.PI / 2);
+              addEdge(nTile.edges.E, nTile.wallTextureId, cx + TILE_SIZE / 2, cz, -Math.PI / 2);
+            }
+          } else {
+            const seaMesh = new THREE.Mesh(floorGeo, getMat('floor_water'));
+            seaMesh.rotation.x = -Math.PI / 2;
+            seaMesh.position.set(cx, 0, cz);
+            scene.add(seaMesh);
+          }
+        }
       }
     }
 
@@ -281,6 +370,69 @@ export function FirstPersonViewport({
       registerSprite(sprite, evt.x, evt.y);
     }
 
+    // 相鄰野外地圖外圍 8 格內的怪物與事件圖示
+    if (map.type === 'outdoor' && map.worldCoord && allMaps) {
+      const OUTER_PAD = 8;
+      const wc = map.worldCoord;
+      const dirs = [
+        { dx: -1, dy: 0 },
+        { dx: 1, dy: 0 },
+        { dx: 0, dy: -1 },
+        { dx: 0, dy: 1 },
+      ];
+      for (const { dx, dy } of dirs) {
+        const neighbor = allMaps.find(
+          (m) =>
+            m.type === 'outdoor' &&
+            m.worldCoord?.gx === wc.gx + dx &&
+            m.worldCoord?.gy === wc.gy + dy,
+        );
+        if (!neighbor) continue;
+        const offsetX = dx === -1 ? -neighbor.width : dx === 1 ? map.width : 0;
+        const offsetY = dy === -1 ? -neighbor.height : dy === 1 ? map.height : 0;
+
+        for (const spawn of neighbor.spawns) {
+          if (defeatedSpawnIds.includes(spawn.id)) continue;
+          const gx = spawn.position.x + offsetX;
+          const gy = spawn.position.y + offsetY;
+          if (
+            gx < -OUTER_PAD ||
+            gx >= map.width + OUTER_PAD ||
+            gy < -OUTER_PAD ||
+            gy >= map.height + OUTER_PAD
+          ) {
+            continue;
+          }
+          const monsterDef = monsters.find((m) => m.id === spawn.monsterIds[0]);
+          if (!monsterDef) continue;
+          const tex = assetResolver.getThreeTexture(monsterDef.spriteAssetId);
+          const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+          createdMaterials.push(spriteMat);
+          const sprite = new THREE.Sprite(spriteMat);
+          registerSprite(sprite, gx, gy);
+        }
+
+        for (const evt of events) {
+          if (evt.mapId !== neighbor.id || !evt.spriteAssetId) continue;
+          const gx = evt.x + offsetX;
+          const gy = evt.y + offsetY;
+          if (
+            gx < -OUTER_PAD ||
+            gx >= map.width + OUTER_PAD ||
+            gy < -OUTER_PAD ||
+            gy >= map.height + OUTER_PAD
+          ) {
+            continue;
+          }
+          const tex = assetResolver.getThreeTexture(evt.spriteAssetId);
+          const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+          createdMaterials.push(spriteMat);
+          const sprite = new THREE.Sprite(spriteMat);
+          registerSprite(sprite, gx, gy);
+        }
+      }
+    }
+
     // Resize 處理（含 ResizeObserver 確保容器尺寸變化時即時更新）
     const onResize = () => {
       if (!container) return;
@@ -329,7 +481,7 @@ export function FirstPersonViewport({
       createdMaterials.forEach((m) => m.dispose());
       renderer.dispose();
     };
-  }, [map, monsters, events, defeatedSpawnIds, lightBoost, weather]);
+  }, [map, allMaps, monsters, events, defeatedSpawnIds, lightBoost, weather]);
 
   return (
     <div
