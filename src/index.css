@@ -411,3 +411,123 @@ body,
   animation: fx-spell-pulse 0.45s ease-out forwards;
   z-index: 6;
 }
+
+/* 手持羊皮紙捲軸地圖檢視器 */
+@keyframes scrollUnroll {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.1) scaleX(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1) scaleX(1);
+  }
+}
+
+@keyframes scrollRollUp {
+  0% {
+    opacity: 1;
+    transform: scaleY(1) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(0.08) scaleX(0.94);
+  }
+}
+
+@keyframes scrollPageFlip {
+  0% {
+    opacity: 0.35;
+    transform: perspective(900px) rotateY(-65deg) scaleX(0.86);
+  }
+  60% {
+    opacity: 0.9;
+    transform: perspective(900px) rotateY(8deg) scaleX(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scaleX(1);
+  }
+}
+
+.scroll-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 8, 12, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  padding: 16px;
+}
+
+.scroll-shell {
+  width: 82%;
+  height: 84%;
+  display: flex;
+  flex-direction: column;
+  transform-origin: center center;
+  animation: scrollUnroll 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.78));
+}
+
+.scroll-shell.closing {
+  animation: scrollRollUp 0.22s ease-in forwards;
+}
+
+.scroll-roller {
+  height: 18px;
+  margin: 0 -10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #8b5a2b 0%, #5c3818 55%, #3d240d 100%);
+  border: 1px solid #b07d44;
+  box-shadow: inset 0 2px 4px rgba(255, 224, 170, 0.35), 0 4px 10px rgba(0, 0, 0, 0.5);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.scroll-roller::before,
+.scroll-roller::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  width: 14px;
+  height: 20px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #eab308 0%, #a16207 70%, #713f12 100%);
+  border: 1px solid #fde047;
+}
+
+.scroll-roller::before {
+  left: -4px;
+}
+
+.scroll-roller::after {
+  right: -4px;
+}
+
+.scroll-parchment {
+  flex: 1;
+  min-height: 0;
+  background: linear-gradient(180deg, #ecdab0 0%, #e1c790 50%, #d4b474 100%);
+  border-left: 3px solid #9f7940;
+  border-right: 3px solid #9f7940;
+  box-shadow: inset 0 10px 20px rgba(92, 56, 24, 0.28), inset 0 -10px 20px rgba(92, 56, 24, 0.28);
+  color: #362210;
+  padding: 12px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.scroll-page-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  transform-origin: left center;
+}
+
+.scroll-page-body.flipping {
+  animation: scrollPageFlip 0.32s ease-out;
+}

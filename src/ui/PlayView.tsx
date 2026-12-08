@@ -8,6 +8,7 @@ import {
   Compass,
   Hammer,
   Hand,
+  Map as MapIcon,
   RotateCcw,
   RotateCw,
   Tent,
@@ -26,6 +27,7 @@ import { HirelingModal } from './panels/HirelingModal.tsx';
 import { PartyCharacterModal } from './panels/PartyCharacterModal.tsx';
 import { QuestLogModal } from './panels/QuestLogModal.tsx';
 import { ShopModal } from './panels/ShopModal.tsx';
+import { WorldMapScrollModal } from './panels/WorldMapScrollModal.tsx';
 
 export function PlayView() {
   const {
@@ -77,6 +79,7 @@ export function PlayView() {
   } = useGameStore();
 
   const [showQuests, setShowQuests] = useState(false);
+  const [showMapScroll, setShowMapScroll] = useState(false);
   const [showHirelings, setShowHirelings] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [viewportHitFx, setViewportHitFx] = useState(false);
@@ -259,6 +262,15 @@ export function PlayView() {
             />
           );
         })()}
+
+        {showMapScroll && (
+          <WorldMapScrollModal
+            project={project}
+            save={save}
+            currentMap={currentMap}
+            onClose={() => setShowMapScroll(false)}
+          />
+        )}
       </div>
 
       {/* 右側資訊與導航欄 */}
@@ -347,6 +359,13 @@ export function PlayView() {
               <Hammer size={14} /> 撞門 (B)
             </button>
           </div>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setShowMapScroll(true)}
+          >
+            <MapIcon size={14} /> 檢視地圖
+          </button>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <button type="button" className="btn" onClick={restParty}>
               <Tent size={14} /> {zhTW.hud.rest}
