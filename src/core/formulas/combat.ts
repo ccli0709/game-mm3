@@ -86,15 +86,35 @@ export function rollDailyWeather(rng = Math.random): WeatherState {
   return { condition: 'rainy', foggy: false };
 }
 
-/** 取得目前地圖有效能見度（城鎮與野外適用：晴 1.0、陰 0.75、陰霧/雨 0.25；地下城固定 1.0） */
+/** 取得目前地圖有效能見度（城鎮與野外適用：晴 1.0、陰 0.75、陰霧/雨 0.25；另依 06:00~08:00 75%→100%、16:00~18:00 100%→75%、夜間 75% 計算；地下城固定 1.0） */
 export function getEffectiveVisibility(
   mapType: MapData['type'],
   weather?: WeatherState,
+  timeMinutes = 480,
 ): number {
-  if (mapType === 'dungeon' || !weather) return 1.0;
-  if (weather.condition === 'rainy') return 0.25;
-  if (weather.condition === 'cloudy') return weather.foggy ? 0.25 : 0.75;
-  return 1.0;
+  if (mapType === 'dungeon') return 1.0;
+
+  const mins = ((Math.floor(timeMinutes) % 1440) + 1440) % 1440;
+  let timeFactor = 1.0;
+  if (mins < 360 || mins >= 1080) {
+    timeFactor = 0.75;
+  } else if (mins < 480) {
+    timeFactor = 0.75 + ((mins - 360) / 120) * 0.25;
+  } else if (mins > 960) {
+    timeFactor = 1.0 - ((mins - 960) / 120) * 0.25;
+  }
+
+  const weatherVis = !weather
+    ? 1.0
+    : weather.condition === 'rainy'
+      ? 0.25
+      : weather.condition === 'cloudy'
+        ? weather.foggy
+          ? 0.25
+          : 0.75
+        : 1.0;
+
+  return Math.min(weatherVis, timeFactor);
 }
 
 /** 取得目前天氣顯示標籤 */

@@ -242,7 +242,11 @@ function resolveSingleEnemyAction(
   }
   const currentMapType =
     project.maps.find((m) => m.id === save.mapId)?.type ?? 'dungeon';
-  const visibility = getEffectiveVisibility(currentMapType, save.weather);
+  const visibility = getEffectiveVisibility(
+    currentMapType,
+    save.weather,
+    save.timeMinutes,
+  );
   const res = performEnemyTurn(combat, enemyId, party, {
     db: project.database,
     enableDurability,
@@ -1044,6 +1048,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       getEffectiveVisibility(
         project.maps.find((m) => m.id === save.mapId)?.type ?? 'town',
         nextWeather,
+        480,
       ) * 100,
     );
 
@@ -1755,6 +1760,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const visibility = getEffectiveVisibility(
       currentMap?.type ?? 'dungeon',
       save.weather,
+      save.timeMinutes,
     );
     const enableDurability = project.meta.rules.enableDurability;
     let nextCombat = performPartyAttack(
@@ -1846,6 +1852,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const visibility = getEffectiveVisibility(
       currentMap?.type ?? 'dungeon',
       save.weather,
+      save.timeMinutes,
     );
     const res = performPartySpell(
       combat,

@@ -55,6 +55,16 @@ test('rollDailyWeather 與 getEffectiveVisibility 應符合天氣機率與能見
   assert.equal(rainy.condition, 'rainy');
   assert.equal(getEffectiveVisibility('outdoor', rainy), 0.25);
   assert.equal(getEffectiveVisibility('dungeon', rainy), 1);
+
+  // 日出 06:00~08:00 (75%→100%)、日落 16:00~18:00 (100%→75%)、夜間 75%
+  const sunny = { condition: 'sunny' as const, foggy: false };
+  assert.equal(getEffectiveVisibility('outdoor', sunny, 360), 0.75);
+  assert.equal(getEffectiveVisibility('outdoor', sunny, 420), 0.875);
+  assert.equal(getEffectiveVisibility('outdoor', sunny, 480), 1);
+  assert.equal(getEffectiveVisibility('outdoor', sunny, 960), 1);
+  assert.equal(getEffectiveVisibility('outdoor', sunny, 1020), 0.875);
+  assert.equal(getEffectiveVisibility('outdoor', sunny, 1080), 0.75);
+  assert.equal(getEffectiveVisibility('outdoor', sunny, 120), 0.75);
 });
 
 test('物理免疫怪僅能被附魔武器或法術傷害', () => {

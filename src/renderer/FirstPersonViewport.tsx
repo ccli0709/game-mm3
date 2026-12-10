@@ -23,6 +23,7 @@ interface FirstPersonViewportProps {
   bumpEvent?: { id: number; dir: Facing } | null;
   lightBoost?: boolean;
   weather?: WeatherState;
+  timeMinutes?: number;
   restAnimKey?: number;
 }
 
@@ -62,6 +63,7 @@ export function FirstPersonViewport({
   bumpEvent,
   lightBoost = false,
   weather,
+  timeMinutes = 480,
   restAnimKey = 0,
 }: FirstPersonViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -70,6 +72,8 @@ export function FirstPersonViewport({
   const targetYawRef = useRef(0);
   const bumpProgressRef = useRef(0);
   const bumpDirRef = useRef<{ dx: number; dz: number }>({ dx: 0, dz: 0 });
+  const timeMinutesRef = useRef(timeMinutes);
+  const skyUpdaterRef = useRef<((mins: number) => void) | null>(null);
   const billboardsRef = useRef<
     Array<{ sprite: THREE.Sprite; tileX: number; tileY: number }>
   >([]);
@@ -114,6 +118,11 @@ export function FirstPersonViewport({
     bumpProgressRef.current = 1.0;
   }, [bumpEvent]);
 
+  useEffect(() => {
+    timeMinutesRef.current = timeMinutes;
+    skyUpdaterRef.current?.(timeMinutes);
+  }, [timeMinutes]);
+
   // 初始化 Three.js 場景並根據地圖重建幾何體
   useEffect(() => {
     const container = containerRef.current;
@@ -121,37 +130,17 @@ export function FirstPersonViewport({
 
     const scene = new THREE.Scene();
     const isDungeon = map.type === 'dungeon';
-    const visibility = getEffectiveVisibility(map.type, weather);
 
     if (isDungeon) {
       scene.background = new THREE.Color('#0b0d12');
       scene.fog = new THREE.Fog('#0b0d12', 4, 18);
-    } else {
-      const skyId =
-        weather?.condition === 'rainy'
-          ? 'sky_rainy'
-          : weather?.condition === 'cloudy'
-            ? 'sky_cloudy'
-            : 'sky_sunny';
-      scene.background = assetResolver.getThreeTexture(skyId);
-      const fogColor =
-        weather?.condition === 'rainy'
-          ? '#4a5669'
-          : weather?.condition === 'cloudy'
-            ? weather.foggy
-              ? '#94a0b2'
-              : '#7b899c'
-            : '#82b5e5';
-      const fogNear = visibility <= 0.25 ? 1.2 : visibility <= 0.75 ? 3.5 : 6;
-      const fogFar = visibility <= 0.25 ? 6.5 : visibility <= 0.75 ? 15 : 24;
-      scene.fog = new THREE.Fog(fogColor, fogNear, fogFar);
     }
 
     const camera = new THREE.PerspectiveCamera(
       70,
       container.clientWidth / Math.max(1, container.clientHeight),
       0.1,
-      40,
+      65,
     );
     basePosRef.current.copy(targetPosRef.current);
     camera.position.copy(targetPosRef.current);
@@ -164,13 +153,11 @@ export function FirstPersonViewport({
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // 燈光（照明術會強化環境與火炬亮度；陰天/雨天會降低戶外環境亮度）
+    // 燈光（照明術會強化環境與火炬亮度；陰天/雨天/日夜交替會調整戶外環境亮度）
     const lightMult = lightBoost ? 1.45 : 1;
-    const weatherLightMult =
-      isDungeon ? 1 : visibility <= 0.25 ? 0.65 : visibility <= 0.75 ? 0.85 : 1;
     const ambient = new THREE.AmbientLight(
       0xffffff,
-      Math.min(1.5, map.ambientLight * 0.85 * lightMult * weatherLightMult),
+      Math.min(1.5, map.ambientLight * 0.85 * lightMult),
     );
     scene.add(ambient);
     const pointLight = new THREE.PointLight(
@@ -179,6 +166,164 @@ export function FirstPersonViewport({
       lightBoost ? 22 : 12,
     );
     scene.add(pointLight);
+
+    // 天空太陽 / 月亮 / 循環移動雲層（僅城鎮與野外適用，不因時間變動重建場景）
+    const skyGeometries: THREE.BufferGeometry[] = [];
+    const skyMaterials: THREE.Material[] = [];
+    let skyGroup: THREE.Group | null = null;
+    if (!isDungeon) {
+      skyGroup = new THREE.Group();
+      scene.add(skyGroup);
+
+      const sunGeo = new THREE.PlaneGeometry(3.2, 3.2);
+      const sunMat = new THREE.MeshBasicMaterial({
+        color: '#fde047',
+        fog: false,
+        side: THREE.DoubleSide,
+      });
+      skyGeometries.push(sunGeo);
+      skyMaterials.push(sunMat);
+      const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+      skyGroup.add(sunMesh);
+
+      const moonGeo = new THREE.PlaneGeometry(2.8, 2.8);
+      const moonMat = new THREE.MeshBasicMaterial({
+        color: '#e2e8f0',
+        fog: false,
+        side: THREE.DoubleSide,
+      });
+      skyGeometries.push(moonGeo);
+      skyMaterials.push(moonMat);
+      const moonMesh = new THREE.Mesh(moonGeo, moonMat);
+      skyGroup.add(moonMesh);
+
+      const CLOUD_SPAN = 32;
+      const isCloudy = weather?.condition === 'cloudy';
+      let cloudMat: THREE.MeshBasicMaterial | null = null;
+      const clouds: Array<{
+        mesh: THREE.Mesh;
+        baseX: number;
+        baseY: number;
+        baseZ: number;
+      }> = [];
+      if (weather?.condition !== 'rainy') {
+        const cloudCount = isCloudy ? 14 : 8;
+        cloudMat = new THREE.MeshBasicMaterial({
+          color: isCloudy ? '#cbd5e1' : '#f8fafc',
+          transparent: true,
+          opacity: isCloudy ? 0.85 : 0.9,
+          fog: false,
+          side: THREE.DoubleSide,
+        });
+        skyMaterials.push(cloudMat);
+        for (let i = 0; i < cloudCount; i++) {
+          const w = isCloudy ? 5 + (i % 3) * 2 : 3.2 + (i % 2) * 1.4;
+          const d = isCloudy ? 3.5 + (i % 2) * 1.5 : 2 + (i % 3) * 0.8;
+          const cGeo = new THREE.PlaneGeometry(w, d);
+          skyGeometries.push(cGeo);
+          const cMesh = new THREE.Mesh(cGeo, cloudMat);
+          cMesh.rotation.x = Math.PI / 2;
+          const baseX = (((i * 19 + 7) % 48) - 24);
+          const baseY = 7.8 + (i % 3) * 0.9;
+          const baseZ = ((i * 17) % (CLOUD_SPAN * 2)) - CLOUD_SPAN;
+          skyGroup.add(cMesh);
+          clouds.push({ mesh: cMesh, baseX, baseY, baseZ });
+        }
+      }
+
+      const updateSkyForTime = (mins: number) => {
+        const m = ((Math.floor(mins) % 1440) + 1440) % 1440;
+        const vis = getEffectiveVisibility(map.type, weather, m);
+        const isDay = m >= 360 && m < 1080;
+        const isSunny = !weather || weather.condition === 'sunny';
+
+        let skyColor: THREE.Color;
+        if (!isDay) {
+          skyColor = new THREE.Color(
+            weather?.condition === 'rainy'
+              ? '#141a24'
+              : weather?.condition === 'cloudy'
+                ? '#1b2333'
+                : '#0b1528',
+          );
+        } else if (isSunny && (m < 480 || m > 960)) {
+          const tDay = Math.max(0, Math.min(1, (vis - 0.75) / 0.25));
+          skyColor = new THREE.Color('#e08d58').lerp(
+            new THREE.Color('#4f95d9'),
+            tDay,
+          );
+        } else {
+          skyColor = new THREE.Color(
+            weather?.condition === 'rainy'
+              ? '#4a5669'
+              : weather?.condition === 'cloudy'
+                ? weather.foggy
+                  ? '#94a0b2'
+                  : '#7b899c'
+                : '#4f95d9',
+          );
+        }
+
+        scene.background = skyColor;
+        const fogNear =
+          vis <= 0.25 ? 1.2 : 3.5 + Math.max(0, (vis - 0.75) / 0.25) * 2.5;
+        const fogFar =
+          vis <= 0.25 ? 6.5 : 15 + Math.max(0, (vis - 0.75) / 0.25) * 9;
+        scene.fog = new THREE.Fog(skyColor.getHex(), fogNear, fogFar);
+
+        const weatherLightMult =
+          vis <= 0.25
+            ? 0.65
+            : 0.85 + Math.max(0, (vis - 0.75) / 0.25) * 0.15;
+        ambient.intensity = Math.min(
+          1.5,
+          map.ambientLight * 0.85 * lightMult * weatherLightMult,
+        );
+
+        // 晴天太陽（06:00 正東方升起 -> 正午最高仰角 ~25° -> 18:00 正西方落下，維持在 70° 視野內）
+        sunMesh.visible = isDay && isSunny;
+        if (sunMesh.visible) {
+          const t = (m - 360) / 720;
+          const theta = t * Math.PI;
+          const R = 28;
+          sunMesh.position.set(
+            Math.cos(theta) * R,
+            Math.sin(theta) * 8.5 + 2.0,
+            -Math.sin(theta) * 22,
+          );
+        }
+
+        // 日落月亮（18:00 正東方升起 -> 06:00 正西方落下）
+        moonMesh.visible = !isDay && weather?.condition !== 'rainy';
+        if (moonMesh.visible) {
+          const nightM = m >= 1080 ? m - 1080 : m + 360;
+          const t = nightM / 720;
+          const theta = t * Math.PI;
+          const R = 28;
+          moonMesh.position.set(
+            Math.cos(theta) * R,
+            Math.sin(theta) * 8.5 + 2.0,
+            -Math.sin(theta) * 22,
+          );
+        }
+
+        // 雲層每 10 分鐘由北 (-Z) 向南 (+Z) 循環移動（夜間改為淺灰色）
+        if (cloudMat) {
+          cloudMat.color.set(!isDay ? '#94a3b8' : isCloudy ? '#cbd5e1' : '#f8fafc');
+        }
+        const phase = (m % 10) / 10;
+        const span = CLOUD_SPAN * 2;
+        for (const c of clouds) {
+          const z = ((c.baseZ + phase * span + CLOUD_SPAN) % span) - CLOUD_SPAN;
+          c.mesh.position.set(c.baseX, c.baseY, z);
+        }
+      };
+
+      updateSkyForTime(timeMinutesRef.current);
+      skyUpdaterRef.current = updateSkyForTime;
+    } else {
+      skyUpdaterRef.current = null;
+    }
 
     // 建置地磚與四向牆面
     const floorGeo = new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE);
@@ -512,16 +657,25 @@ export function FirstPersonViewport({
 
       camera.rotation.y = lerpAngle(camera.rotation.y, targetYawRef.current, 0.25);
       pointLight.position.copy(camera.position);
+      if (skyGroup) {
+        skyGroup.position.copy(camera.position);
+        skyGroup.children.forEach((child, idx) => {
+          if (idx < 2) child.lookAt(camera.position);
+        });
+      }
       renderer.render(scene, camera);
     };
     animate();
 
     return () => {
+      skyUpdaterRef.current = null;
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
       resizeObserver.disconnect();
       floorGeo.dispose();
       wallGeo.dispose();
+      skyGeometries.forEach((g) => g.dispose());
+      skyMaterials.forEach((m) => m.dispose());
       createdMaterials.forEach((m) => m.dispose());
       renderer.dispose();
     };

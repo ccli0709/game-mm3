@@ -241,6 +241,7 @@ export function PlayView() {
           bumpEvent={bumpEvent}
           lightBoost={Boolean(save.activeBuffs?.light)}
           weather={save.weather}
+          timeMinutes={save.timeMinutes}
           restAnimKey={isRestingAnim ? restAnimKey : 0}
         />
         <DevComponentTag name="FirstPersonViewport.tsx" corner="top-left" />
@@ -309,7 +310,11 @@ export function PlayView() {
               database={project.database}
               facingEnemy={facingEnemy}
               lineOfSightBlockedBy={los.blockedBy}
-              visibility={getEffectiveVisibility(currentMap.type, save.weather)}
+              visibility={getEffectiveVisibility(
+                currentMap.type,
+                save.weather,
+                save.timeMinutes,
+              )}
               enableDurability={project.meta.rules.enableDurability}
               onAttack={combatAttack}
               onCastSpell={combatCastSpell}
@@ -370,7 +375,11 @@ export function PlayView() {
             <span style={{ width: '100%', color: '#9aa3b2', fontSize: 11 }}>
               天氣：{getWeatherLabel(save.weather)}（能見度{' '}
               {Math.round(
-                getEffectiveVisibility(currentMap.type, save.weather) * 100,
+                getEffectiveVisibility(
+                  currentMap.type,
+                  save.weather,
+                  save.timeMinutes,
+                ) * 100,
               )}
               %）
             </span>
