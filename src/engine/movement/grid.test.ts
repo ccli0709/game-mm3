@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { MapData, TileData } from '../../core/index.ts';
+import {
+  advanceGameTime,
+  calculateMoveMinutes,
+  formatTimeHHMM,
+  type MapData,
+  type PartyMember,
+  type TileData,
+} from '../../core/index.ts';
 import {
   hasLineOfSight,
   syncOutdoorWorldBorders,
@@ -118,4 +125,64 @@ test('syncOutdoorWorldBorders 與 trySeamlessOutdoorTransition 應正確同步�
   // 往北跨出無相鄰地圖的深海邊界不會跨圖
   const blocked = trySeamlessOutdoorTransition(synced, a, { x: 1, y: 0 }, 'N', []);
   assert.equal(blocked.transitioned, false);
+});
+
+test('calculateMoveMinutes 與 advanceGameTime 應正確計算城鎮/地下城與野外地格技能懲罰時間', () => {
+  const makeMember = (id: string, hp: number, skillIds: string[]): PartyMember => ({
+    id,
+    name: id,
+    portraitAssetId: 'portrait_1',
+    raceId: 'human',
+    classId: 'knight',
+    isHireling: false,
+    level: 1,
+    xp: 0,
+    hp: { current: hp, max: 20 },
+    sp: { current: 0, max: 0 },
+    stats: { might: 12, intelligence: 10, personality: 10, endurance: 12, speed: 10, accuracy: 10, luck: 10 },
+    status: hp <= 0 ? 'dead' : 'normal',
+    skillIds,
+    spellIds: [],
+    inventory: [],
+  });
+
+  const fullSkillParty = [
+    makeMember('p1', 20, ['mountaineer']),
+    makeMember('p2', 20, ['mountaineer']),
+  ];
+  const missingSkillParty = [
+    makeMember('p1', 20, ['mountaineer']),
+    makeMember('p2', 20, []),
+  ];
+  const deadLackingParty = [
+    makeMember('p1', 20, ['mountaineer']),
+    makeMember('p2', 0, []),
+  ];
+
+  // 城鎮與地下城固定 5 分鐘
+  assert.equal(calculateMoveMinutes('town', 'stone', missingSkillParty), 5);
+  assert.equal(calculateMoveMinutes('dungeon', 'forest', missingSkillParty), 5);
+
+  // 野外石板基準 15 分鐘、沙漠 25 分鐘
+  assert.equal(calculateMoveMinutes('outdoor', 'stone', missingSkillParty), 15);
+  assert.equal(calculateMoveMinutes('outdoor', 'desert', missingSkillParty), 25);
+
+  // 野外森林需全員持有 mountaineer：全員持有 30 分鐘，缺員 60 分鐘，缺員者陣亡時僅看存活隊員故 30 分鐘
+  assert.equal(calculateMoveMinutes('outdoor', 'forest', fullSkillParty), 30);
+  assert.equal(calculateMoveMinutes('outdoor', 'forest', missingSkillParty), 60);
+  assert.equal(calculateMoveMinutes('outdoor', 'forest', deadLackingParty), 30);
+
+  // 野外水域需全員持有 swimming：全員持有 30 分鐘，缺員 60 分鐘
+  const swimParty = [
+    makeMember('p1', 20, ['swimming']),
+    makeMember('p2', 20, ['swimming']),
+  ];
+  assert.equal(calculateMoveMinutes('outdoor', 'water', swimParty), 30);
+  assert.equal(calculateMoveMinutes('outdoor', 'water', missingSkillParty), 60);
+
+  // 跨日進位與時間格式化
+  assert.equal(formatTimeHHMM(480), '08:00');
+  const next = advanceGameTime(1, 1425, 30);
+  assert.deepEqual(next, { day: 2, timeMinutes: 15, crossedDays: 1 });
+  assert.equal(formatTimeHHMM(next.timeMinutes), '00:15');
 });

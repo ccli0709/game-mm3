@@ -21,6 +21,7 @@ const FACING_ROTATION: Record<Facing, number> = {
 const PARCHMENT_FLOOR_COLORS: Record<MapData['tiles'][number][number]['floorType'], string> = {
   grass: '#9cb874',
   stone: '#c7b898',
+  desert: '#d9be7b',
   water: '#6e9ec2',
   lava: '#c25e46',
   forest: '#5f8752',

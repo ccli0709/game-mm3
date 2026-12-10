@@ -60,6 +60,7 @@ export const SaveStateSchema = z.object({
     .default({ gold: 0, gems: 0 }),
   food: z.number().int().min(0),
   day: z.number().int().min(1),
+  timeMinutes: z.number().int().min(0).max(1439).default(480),
   party: z.array(PartyMemberSchema).min(1).max(6),
   flags: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])),
   triggeredEventIds: z.array(z.string()).default([]),

@@ -39,6 +39,7 @@ interface MapEventEditorProps {
 const FLOOR_COLORS: Record<FloorType, string> = {
   grass: '#2d5a27',
   stone: '#4a4e54',
+  desert: '#c59d4e',
   water: '#1d4f8a',
   lava: '#992b1d',
   forest: '#1b4018',
@@ -51,6 +52,7 @@ const FLOOR_COLORS: Record<FloorType, string> = {
 const FLOOR_LABELS: Record<FloorType, string> = {
   grass: '草地',
   stone: '石板',
+  desert: '沙漠',
   water: '水域',
   lava: '岩漿',
   forest: '森林',
@@ -79,6 +81,7 @@ export function MapEventEditor({
   const [selectedTile, setSelectedTile] = useState({ x: 7, y: 10 });
   const [tool, setTool] = useState<'select' | 'paint_floor'>('select');
   const [brushFloor, setBrushFloor] = useState<FloorType>('stone');
+  const [clearIconsAndEvents, setClearIconsAndEvents] = useState(false);
   const [collapsedMapTypes, setCollapsedMapTypes] = useState<
     Record<string, boolean>
   >({});
@@ -113,13 +116,24 @@ export function MapEventEditor({
     }));
   };
 
-  const paintTileFloor = (x: number, y: number, floorType: FloorType) => {
-    const texId =
-      floorType === 'grass' || floorType === 'forest'
-        ? 'floor_grass'
+  const resolveDefaultFloorTexId = (floorType: FloorType): string => {
+    const terrainTex = project.database.terrains.find(
+      (t) => t.id === floorType,
+    )?.defaultTextureId;
+    if (terrainTex) return terrainTex;
+    return floorType === 'grass' || floorType === 'forest'
+      ? 'floor_grass'
+      : floorType === 'desert'
+        ? 'floor_desert'
         : floorType === 'water'
           ? 'floor_water'
-          : 'floor_stone';
+          : floorType === 'lava'
+            ? 'floor_lava'
+            : 'floor_stone';
+  };
+
+  const paintTileFloor = (x: number, y: number, floorType: FloorType) => {
+    const texId = resolveDefaultFloorTexId(floorType);
     updateCurrentMap((m) => ({
       ...m,
       tiles: m.tiles.map((row, ry) =>
@@ -129,6 +143,38 @@ export function MapEventEditor({
             : tile,
         ),
       ),
+    }));
+  };
+
+  const fillAllTilesFloor = (floorType: FloorType) => {
+    const label = FLOOR_LABELS[floorType] ?? floorType;
+    const clearHint = clearIconsAndEvents
+      ? '\n並清空此地圖原有的 2D 圖示（怪物生成點）與事件。'
+      : '';
+    if (
+      !window.confirm(
+        `確定要將目前地圖「${currentMap.name}」的所有地格一鍵舖滿為「${label}」嗎？${clearHint}`,
+      )
+    ) {
+      return;
+    }
+    const texId = resolveDefaultFloorTexId(floorType);
+    onUpdateProject((prev) => ({
+      ...prev,
+      maps: prev.maps.map((m) =>
+        m.id === currentMap.id
+          ? {
+              ...m,
+              spawns: clearIconsAndEvents ? [] : m.spawns,
+              tiles: m.tiles.map((row) =>
+                row.map((tile) => ({ ...tile, floorType, floorTextureId: texId })),
+              ),
+            }
+          : m,
+      ),
+      events: clearIconsAndEvents
+        ? prev.events.filter((e) => e.mapId !== currentMap.id)
+        : prev.events,
     }));
   };
 
@@ -446,29 +492,51 @@ export function MapEventEditor({
             </button>
           </div>
 
-          {tool === 'paint_floor' && (
-            <div style={{ marginTop: 8 }}>
-              <select
-                value={brushFloor}
-                onChange={(e) => setBrushFloor(e.target.value as FloorType)}
-                style={{
-                  width: '100%',
-                  background: '#0d0f14',
-                  color: '#e6e2d8',
-                  border: '1px solid #2d3548',
-                  borderRadius: 4,
-                  padding: 4,
-                  fontSize: 12,
-                }}
-              >
-                {Object.entries(FLOOR_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <select
+              value={brushFloor}
+              onChange={(e) => setBrushFloor(e.target.value as FloorType)}
+              style={{
+                width: '100%',
+                background: '#0d0f14',
+                color: '#e6e2d8',
+                border: '1px solid #2d3548',
+                borderRadius: 4,
+                padding: 4,
+                fontSize: 12,
+              }}
+            >
+              {Object.entries(FLOOR_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => fillAllTilesFloor(brushFloor)}
+            >
+              一鍵舖滿（{FLOOR_LABELS[brushFloor]}）
+            </button>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                color: '#cbd5e1',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={clearIconsAndEvents}
+                onChange={(e) => setClearIconsAndEvents(e.target.checked)}
+              />
+              <span>清空原有的 2D 圖示及事件</span>
+            </label>
+          </div>
         </div>
       </div>
 

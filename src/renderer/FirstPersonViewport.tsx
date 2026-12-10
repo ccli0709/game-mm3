@@ -6,6 +6,8 @@ import {
   type Facing,
   type MapData,
   type MonsterDef,
+  type TerrainDef,
+  type TileData,
   type WeatherState,
 } from '../core/index.ts';
 import { assetResolver } from '../assets/index.ts';
@@ -13,6 +15,7 @@ import { assetResolver } from '../assets/index.ts';
 interface FirstPersonViewportProps {
   map: MapData;
   allMaps?: MapData[];
+  terrains?: TerrainDef[];
   position: { x: number; y: number; facing: Facing };
   monsters: MonsterDef[];
   events: EventData[];
@@ -20,6 +23,7 @@ interface FirstPersonViewportProps {
   bumpEvent?: { id: number; dir: Facing } | null;
   lightBoost?: boolean;
   weather?: WeatherState;
+  restAnimKey?: number;
 }
 
 const TILE_SIZE = 2;
@@ -50,6 +54,7 @@ function lerpAngle(current: number, target: number, alpha: number): number {
 export function FirstPersonViewport({
   map,
   allMaps,
+  terrains,
   position,
   monsters,
   events,
@@ -57,6 +62,7 @@ export function FirstPersonViewport({
   bumpEvent,
   lightBoost = false,
   weather,
+  restAnimKey = 0,
 }: FirstPersonViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const targetPosRef = useRef(new THREE.Vector3());
@@ -194,6 +200,15 @@ export function FirstPersonViewport({
       return mat;
     };
 
+    const resolveFloorTex = (tile: TileData): string =>
+      terrains?.find((t) => t.id === tile.floorType)?.defaultTextureId ??
+      tile.floorTextureId;
+
+    const resolveTerrainIcon = (tile: TileData): string | undefined =>
+      terrains?.find((t) => t.id === tile.floorType)?.defaultIconId;
+
+    const terrainIconPlacements: Array<{ iconId: string; gx: number; gy: number }> = [];
+
     const addEdge = (
       edgeType: string,
       wallTextureId: string,
@@ -219,10 +234,18 @@ export function FirstPersonViewport({
         const cz = y * TILE_SIZE;
 
         // 地板
-        const floorMesh = new THREE.Mesh(floorGeo, getMat(tile.floorTextureId));
+        const floorMesh = new THREE.Mesh(
+          floorGeo,
+          getMat(resolveFloorTex(tile)),
+        );
         floorMesh.rotation.x = -Math.PI / 2;
         floorMesh.position.set(cx, 0, cz);
         scene.add(floorMesh);
+
+        const terrainIconId = resolveTerrainIcon(tile);
+        if (terrainIconId) {
+          terrainIconPlacements.push({ iconId: terrainIconId, gx: x, gy: y });
+        }
 
         // 地下城天花板
         if (isDungeon) {
@@ -299,13 +322,17 @@ export function FirstPersonViewport({
                       ),
                     );
             const nTile = neighbor.tiles[ny]?.[nx];
-            const texId = nTile ? nTile.floorTextureId : 'floor_water';
+            const texId = nTile ? resolveFloorTex(nTile) : 'floor_water';
             const floorMesh = new THREE.Mesh(floorGeo, getMat(texId));
             floorMesh.rotation.x = -Math.PI / 2;
             floorMesh.position.set(cx, 0, cz);
             scene.add(floorMesh);
 
             if (nTile) {
+              const nIconId = resolveTerrainIcon(nTile);
+              if (nIconId) {
+                terrainIconPlacements.push({ iconId: nIconId, gx, gy });
+              }
               addEdge(nTile.edges.N, nTile.wallTextureId, cx, cz - TILE_SIZE / 2, 0);
               addEdge(nTile.edges.S, nTile.wallTextureId, cx, cz + TILE_SIZE / 2, Math.PI);
               addEdge(nTile.edges.W, nTile.wallTextureId, cx - TILE_SIZE / 2, cz, Math.PI / 2);
@@ -323,6 +350,17 @@ export function FirstPersonViewport({
 
     // 怪物 Billboard Sprites
     billboardsRef.current = [];
+    const spriteMatCache = new Map<string, THREE.SpriteMaterial>();
+    const getSpriteMat = (assetId: string): THREE.SpriteMaterial => {
+      const existing = spriteMatCache.get(assetId);
+      if (existing) return existing;
+      const tex = assetResolver.getThreeTexture(assetId);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      createdMaterials.push(mat);
+      spriteMatCache.set(assetId, mat);
+      return mat;
+    };
+
     const registerSprite = (
       sprite: THREE.Sprite,
       tileX: number,
@@ -345,6 +383,12 @@ export function FirstPersonViewport({
       scene.add(sprite);
       billboardsRef.current.push({ sprite, tileX, tileY });
     };
+
+    // 地格預設 2D 圖示（森林、山脈、傳送點、陷阱坑等）
+    for (const placement of terrainIconPlacements) {
+      const sprite = new THREE.Sprite(getSpriteMat(placement.iconId));
+      registerSprite(sprite, placement.gx, placement.gy);
+    }
 
     for (const spawn of map.spawns) {
       if (defeatedSpawnIds.includes(spawn.id)) continue;
@@ -481,12 +525,28 @@ export function FirstPersonViewport({
       createdMaterials.forEach((m) => m.dispose());
       renderer.dispose();
     };
-  }, [map, allMaps, monsters, events, defeatedSpawnIds, lightBoost, weather]);
+  }, [map, allMaps, terrains, monsters, events, defeatedSpawnIds, lightBoost, weather]);
 
   return (
     <div
-      ref={containerRef}
-      style={{ width: '100%', height: '100%', background: '#000' }}
-    />
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        overflow: 'hidden',
+        background: '#000',
+      }}
+    >
+      <div
+        ref={containerRef}
+        style={{ width: '100%', height: '100%', background: '#000' }}
+      />
+      {restAnimKey > 0 && (
+        <>
+          <div key={`lid-top-${restAnimKey}`} className="eyelid-shutter top" />
+          <div key={`lid-bot-${restAnimKey}`} className="eyelid-shutter bottom" />
+        </>
+      )}
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -14,7 +14,7 @@ import {
   Tent,
 } from 'lucide-react';
 import { zhTW } from '../i18n/zh-TW.ts';
-import { getEffectiveVisibility, getWeatherLabel } from '../core/index.ts';
+import { formatTimeHHMM, getEffectiveVisibility, getWeatherLabel } from '../core/index.ts';
 import { hasLineOfSight, isFacingTarget } from '../engine/index.ts';
 import { FirstPersonViewport } from '../renderer/index.ts';
 import { useGameStore } from '../store/index.ts';
@@ -81,6 +81,9 @@ export function PlayView() {
 
   const [showQuests, setShowQuests] = useState(false);
   const [showMapScroll, setShowMapScroll] = useState(false);
+  const [restAnimKey, setRestAnimKey] = useState(0);
+  const [isRestingAnim, setIsRestingAnim] = useState(false);
+  const restTimersRef = useRef<number[]>([]);
   const [showHirelings, setShowHirelings] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [viewportHitFx, setViewportHitFx] = useState(false);
@@ -102,11 +105,47 @@ export function PlayView() {
     project.maps.find((m) => m.id === save.mapId) ?? project.maps[0];
   const isInTown = currentMap.type === 'town';
 
+  useEffect(() => {
+    const timers = restTimersRef.current;
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
+
+  const handleRestParty = useCallback(() => {
+    if (combat || isRestingAnim) return;
+    if (project.meta.rules.requireFoodOnRest && save.food < 1) {
+      restParty();
+      return;
+    }
+    setIsRestingAnim(true);
+    setRestAnimKey((k) => k + 1);
+    const midTimer = window.setTimeout(() => {
+      restParty();
+    }, 950);
+    const endTimer = window.setTimeout(() => {
+      setIsRestingAnim(false);
+    }, 2000);
+    restTimersRef.current.push(midTimer, endTimer);
+  }, [combat, isRestingAnim, project.meta.rules.requireFoodOnRest, save.food, restParty]);
+
   // 鍵盤操作（W/Q/S/E 移動轉向、A/D 平移、Space 互動）
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (showMapScroll && (key === 'm' || key === 'escape')) {
+        e.preventDefault();
+        setShowMapScroll(false);
+        return;
+      }
+      if (showQuests && (key === 't' || key === 'escape')) {
+        e.preventDefault();
+        setShowQuests(false);
+        return;
+      }
       if (
         showQuests ||
+        showMapScroll ||
         showHirelings ||
         selectedMemberId ||
         activeShopId ||
@@ -114,7 +153,7 @@ export function PlayView() {
       ) {
         return;
       }
-      switch (e.key.toLowerCase()) {
+      switch (key) {
         case 'w':
         case 'arrowup':
           e.preventDefault();
@@ -152,6 +191,18 @@ export function PlayView() {
           e.preventDefault();
           bashFrontDoor();
           break;
+        case 'm':
+          e.preventDefault();
+          setShowMapScroll(true);
+          break;
+        case 'r':
+          e.preventDefault();
+          handleRestParty();
+          break;
+        case 't':
+          e.preventDefault();
+          setShowQuests(true);
+          break;
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -161,7 +212,9 @@ export function PlayView() {
     turn,
     interact,
     bashFrontDoor,
+    handleRestParty,
     showQuests,
+    showMapScroll,
     showHirelings,
     selectedMemberId,
     activeShopId,
@@ -180,6 +233,7 @@ export function PlayView() {
         <FirstPersonViewport
           map={currentMap}
           allMaps={project.maps}
+          terrains={project.database.terrains}
           position={save.position}
           monsters={project.database.monsters}
           events={project.events}
@@ -187,6 +241,7 @@ export function PlayView() {
           bumpEvent={bumpEvent}
           lightBoost={Boolean(save.activeBuffs?.light)}
           weather={save.weather}
+          restAnimKey={isRestingAnim ? restAnimKey : 0}
         />
         <DevComponentTag name="FirstPersonViewport.tsx" corner="top-left" />
 
@@ -307,7 +362,10 @@ export function PlayView() {
           <span>
             {zhTW.hud.food}：<strong>{save.food}</strong>
           </span>
-          <span>{zhTW.hud.day.replace('{day}', String(save.day))}</span>
+          <span>
+            {zhTW.hud.day.replace('{day}', String(save.day))}{' '}
+            <strong>{formatTimeHHMM(save.timeMinutes)}</strong>
+          </span>
           {currentMap.type !== 'dungeon' && (
             <span style={{ width: '100%', color: '#9aa3b2', fontSize: 11 }}>
               天氣：{getWeatherLabel(save.weather)}（能見度{' '}
@@ -352,7 +410,7 @@ export function PlayView() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <button type="button" className="btn btn-primary" onClick={interact}>
-              <Hand size={14} /> 互動 (空白)
+              <Hand size={14} /> 互動 (空白鍵)
             </button>
             <button
               type="button"
@@ -367,19 +425,27 @@ export function PlayView() {
             type="button"
             className="btn"
             onClick={() => setShowMapScroll(true)}
+            title="開啟冒險地圖捲軸 (M)"
           >
-            <MapIcon size={14} /> 檢視地圖
+            <MapIcon size={14} /> 檢視地圖 (M)
           </button>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-            <button type="button" className="btn" onClick={restParty}>
-              <Tent size={14} /> {zhTW.hud.rest}
+            <button
+              type="button"
+              className="btn"
+              disabled={isRestingAnim}
+              onClick={handleRestParty}
+              title="紮營休息恢復生命與法力 (R)"
+            >
+              <Tent size={14} /> {zhTW.hud.rest} (R)
             </button>
             <button
               type="button"
               className="btn"
               onClick={() => setShowQuests(true)}
+              title="查看任務日誌 (T)"
             >
-              <BookOpen size={14} /> {zhTW.hud.questLog}
+              <BookOpen size={14} /> {zhTW.hud.questLog} (T)
             </button>
           </div>
         </div>

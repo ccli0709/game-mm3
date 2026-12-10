@@ -534,3 +534,40 @@ body,
 .scroll-page-body.flipping {
   animation: scrollPageFlip 0.32s ease-out;
 }
+
+/* 紮營休息：2 秒上下眼皮閉合動畫 */
+@keyframes eyelidShutter {
+  0% {
+    height: 0%;
+  }
+  35% {
+    height: 52%;
+  }
+  65% {
+    height: 52%;
+  }
+  100% {
+    height: 0%;
+  }
+}
+
+.eyelid-shutter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0%;
+  background: #030407;
+  pointer-events: none;
+  z-index: 15;
+  animation: eyelidShutter 2s ease-in-out forwards;
+}
+
+.eyelid-shutter.top {
+  top: 0;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.92);
+}
+
+.eyelid-shutter.bottom {
+  bottom: 0;
+  box-shadow: 0 -12px 26px rgba(0, 0, 0, 0.92);
+}

@@ -108,6 +108,35 @@ const BUILTIN_GENERATORS: Record<string, PixelDrawFn> = {
     ctx.fillRect(4, 8, 8, 2);
     ctx.fillRect(16, 20, 10, 2);
   },
+  floor_desert: (ctx, s) => {
+    ctx.fillStyle = '#d6b46a';
+    ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = '#c59d4e';
+    ctx.fillRect(2, 6, 12, 2);
+    ctx.fillRect(16, 15, 13, 2);
+    ctx.fillRect(5, 24, 14, 2);
+    ctx.fillStyle = '#e5ca87';
+    ctx.fillRect(6, 5, 8, 1);
+    ctx.fillRect(19, 14, 9, 1);
+    ctx.fillRect(9, 23, 8, 1);
+  },
+  floor_lava: (ctx, s) => {
+    ctx.fillStyle = '#7c1d13';
+    ctx.fillRect(0, 0, s, s);
+    // 熔岩裂紋與亮橘岩漿流
+    ctx.fillStyle = '#c2410c';
+    ctx.fillRect(3, 4, 12, 5);
+    ctx.fillRect(16, 12, 13, 6);
+    ctx.fillRect(4, 21, 14, 6);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(5, 5, 8, 3);
+    ctx.fillRect(18, 14, 9, 3);
+    ctx.fillRect(7, 23, 8, 2);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(8, 6, 3, 1);
+    ctx.fillRect(21, 15, 3, 1);
+    ctx.fillRect(10, 24, 3, 1);
+  },
   wall_stone: (ctx, s) => {
     ctx.fillStyle = '#636870';
     ctx.fillRect(0, 0, s, s);
@@ -440,6 +469,74 @@ const BUILTIN_GENERATORS: Record<string, PixelDrawFn> = {
     ctx.fillRect(9, 25, 4, 4);
     ctx.fillRect(19, 25, 4, 4);
   },
+  terrain_forest: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 左側小樹 + 中央高松樹（透明背景）
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(7, 22, 3, 8);
+    ctx.fillRect(15, 20, 4, 10);
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(4, 15, 9, 8);
+    ctx.fillRect(9, 13, 16, 9);
+    ctx.fillStyle = '#166534';
+    ctx.fillRect(5, 11, 7, 5);
+    ctx.fillRect(11, 8, 12, 7);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(13, 4, 8, 5);
+    ctx.fillRect(15, 2, 4, 3);
+  },
+  terrain_mountain: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 雙峰山脈 + 雪頂
+    ctx.fillStyle = '#475569';
+    for (let row = 0; row < 18; row++) {
+      const w = Math.min(26, 2 + Math.floor(row * 1.4));
+      ctx.fillRect(Math.floor(16 - w / 2), 8 + row, w, 1);
+    }
+    ctx.fillStyle = '#64748b';
+    for (let row = 0; row < 14; row++) {
+      const w = Math.min(16, 2 + Math.floor(row * 1.1));
+      ctx.fillRect(Math.floor(9 - w / 2), 14 + row, w, 1);
+    }
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(15, 8, 2, 2);
+    ctx.fillRect(14, 10, 4, 2);
+    ctx.fillRect(13, 12, 6, 2);
+    ctx.fillRect(8, 14, 2, 2);
+    ctx.fillRect(7, 16, 4, 2);
+  },
+  terrain_teleporter: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 發光傳送陣光環與核心
+    ctx.fillStyle = '#7c3aed';
+    ctx.fillRect(6, 8, 20, 16);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(8, 6, 16, 20);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(10, 10, 12, 12);
+    ctx.fillStyle = '#a855f7';
+    ctx.fillRect(12, 12, 8, 8);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(14, 14, 4, 4);
+    ctx.fillRect(15, 4, 2, 2);
+    ctx.fillRect(15, 26, 2, 2);
+  },
+  terrain_pit: (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    // 陷阱坑外框與尖刺深淵
+    ctx.fillStyle = '#78716c';
+    ctx.fillRect(4, 14, 24, 14);
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(6, 16, 20, 10);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(8, 20, 2, 4);
+    ctx.fillRect(13, 19, 2, 5);
+    ctx.fillRect(18, 20, 2, 4);
+    ctx.fillRect(22, 19, 2, 5);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(14, 6, 4, 6);
+    ctx.fillRect(15, 13, 2, 2);
+  },
   portrait_knight: (ctx, s) => {
     ctx.fillStyle = '#253247';
     ctx.fillRect(0, 0, s, s);
@@ -567,13 +664,19 @@ export const BUILTIN_ASSET_CATALOG: BuiltinAssetEntry[] = [
   { id: 'monster_goblin', name: '怪物 - 哥布林斥候', category: 'monster' },
   { id: 'monster_skeleton', name: '怪物 - 地窖骷髏兵', category: 'monster' },
   { id: 'monster_ghost', name: '怪物 - 地窖幽靈', category: 'monster' },
+  { id: 'terrain_forest', name: '地格圖示 - 森林', category: 'monster' },
+  { id: 'terrain_mountain', name: '地格圖示 - 山脈', category: 'monster' },
+  { id: 'terrain_teleporter', name: '地格圖示 - 傳送點', category: 'monster' },
+  { id: 'terrain_pit', name: '地格圖示 - 陷阱坑', category: 'monster' },
   { id: 'wall_stone', name: '牆面 - 地下城石牆', category: 'wall' },
   { id: 'wall_mountain', name: '牆面 - 野外山壁', category: 'wall' },
   { id: 'wall_town', name: '牆面 - 城鎮木屋牆', category: 'wall' },
   { id: 'wall_door', name: '牆面 - 木門', category: 'wall' },
   { id: 'floor_grass', name: '地板 - 草地', category: 'floor' },
   { id: 'floor_stone', name: '地板 - 石板', category: 'floor' },
+  { id: 'floor_desert', name: '地板 - 沙漠', category: 'floor' },
   { id: 'floor_water', name: '地板 - 水域', category: 'floor' },
+  { id: 'floor_lava', name: '地板 - 岩漿', category: 'floor' },
   { id: 'sky_sunny', name: '天空 - 晴天', category: 'wall' },
   { id: 'sky_cloudy', name: '天空 - 陰天', category: 'wall' },
   { id: 'sky_rainy', name: '天空 - 雨天', category: 'wall' },

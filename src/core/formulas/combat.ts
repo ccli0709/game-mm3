@@ -1,4 +1,12 @@
-import type { ClassDef, MapData, PartyMember, WeatherState } from '../types/index.ts';
+import type {
+  ClassDef,
+  Database,
+  FloorType,
+  MapData,
+  PartyMember,
+  TerrainDef,
+  WeatherState,
+} from '../types/index.ts';
 
 /** 計算屬性調整值（以 10 為基準） */
 export function getStatModifier(statValue: number): number {
@@ -96,4 +104,110 @@ export function getWeatherLabel(weather?: WeatherState): string {
     return weather.foggy ? '陰天（起霧）' : '陰天';
   }
   return '雨天';
+}
+
+/** 預設地格資料表（野外移動以石板 15 分鐘為基準） */
+export const DEFAULT_TERRAINS: TerrainDef[] = [
+  { id: 'stone', name: '石板', baseMinutes: 15, penaltyMultiplier: 1, defaultTextureId: 'floor_stone' },
+  { id: 'grass', name: '草地', baseMinutes: 20, penaltyMultiplier: 1.5, defaultTextureId: 'floor_grass' },
+  { id: 'desert', name: '沙漠', baseMinutes: 25, penaltyMultiplier: 1.5, defaultTextureId: 'floor_desert' },
+  {
+    id: 'forest',
+    name: '森林',
+    baseMinutes: 30,
+    requiredSkillId: 'mountaineer',
+    penaltyMultiplier: 2,
+    defaultTextureId: 'floor_grass',
+    defaultIconId: 'terrain_forest',
+  },
+  {
+    id: 'mountain',
+    name: '山脈',
+    baseMinutes: 45,
+    requiredSkillId: 'mountaineer',
+    penaltyMultiplier: 3,
+    defaultTextureId: 'floor_stone',
+    defaultIconId: 'terrain_mountain',
+  },
+  {
+    id: 'water',
+    name: '水域',
+    baseMinutes: 30,
+    requiredSkillId: 'swimming',
+    penaltyMultiplier: 2,
+    defaultTextureId: 'floor_water',
+  },
+  { id: 'lava', name: '岩漿', baseMinutes: 30, penaltyMultiplier: 2, defaultTextureId: 'floor_lava' },
+  {
+    id: 'pit',
+    name: '陷阱坑',
+    baseMinutes: 15,
+    penaltyMultiplier: 2,
+    defaultTextureId: 'floor_stone',
+    defaultIconId: 'terrain_pit',
+  },
+  { id: 'spinner', name: '旋轉格', baseMinutes: 15, penaltyMultiplier: 1.5, defaultTextureId: 'floor_stone' },
+  {
+    id: 'teleporter',
+    name: '傳送點',
+    baseMinutes: 15,
+    penaltyMultiplier: 1,
+    defaultTextureId: 'floor_stone',
+    defaultIconId: 'terrain_teleporter',
+  },
+];
+
+/** 計算移動進入指定地格所需時間（分鐘）：城鎮/地下城固定 5 分鐘；野外依地格表與全體隊員輔助技能判定 */
+export function calculateMoveMinutes(
+  mapType: MapData['type'],
+  floorType: FloorType,
+  party: PartyMember[],
+  db?: Database,
+): number {
+  if (mapType === 'town' || mapType === 'dungeon') {
+    return 5;
+  }
+  const terrains =
+    db && db.terrains.length > 0 ? db.terrains : DEFAULT_TERRAINS;
+  const terrain =
+    terrains.find((t) => t.id === floorType) ??
+    DEFAULT_TERRAINS.find((t) => t.id === floorType);
+  const base = terrain?.baseMinutes ?? 15;
+
+  if (!terrain?.requiredSkillId) {
+    return base;
+  }
+
+  const alive = party.filter((m) => m.status !== 'dead');
+  const allHaveSkill =
+    alive.length > 0 &&
+    alive.every((m) => m.skillIds.includes(terrain.requiredSkillId!));
+
+  return allHaveSkill
+    ? base
+    : Math.max(1, Math.round(base * (terrain.penaltyMultiplier ?? 2)));
+}
+
+/** 推進遊戲時間（分鐘），自動進位天數並回傳是否跨日 */
+export function advanceGameTime(
+  day: number,
+  timeMinutes: number,
+  deltaMinutes: number,
+): { day: number; timeMinutes: number; crossedDays: number } {
+  const safeMin = Math.max(0, timeMinutes);
+  const total = safeMin + Math.max(0, deltaMinutes);
+  const crossedDays = Math.floor(total / 1440);
+  return {
+    day: day + crossedDays,
+    timeMinutes: total % 1440,
+    crossedDays,
+  };
+}
+
+/** 格式化分鐘數為 HH:mm */
+export function formatTimeHHMM(timeMinutes = 480): string {
+  const m = ((timeMinutes % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(m / 60)).padStart(2, '0');
+  const mm = String(m % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
 }

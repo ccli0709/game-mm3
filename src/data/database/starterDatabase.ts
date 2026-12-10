@@ -1,5 +1,6 @@
 import {
   DEFAULT_MATERIALS,
+  DEFAULT_TERRAINS,
   generateFiveTierElements,
   type Database,
 } from '../../core/index.ts';
@@ -211,6 +212,13 @@ export const starterDatabase: Database = {
       id: 'mountaineer',
       name: '登山術',
       description: '允許隊伍翻越險峻的山脈地形。',
+      category: 'exploration',
+      learnCost: 300,
+    },
+    {
+      id: 'swimming',
+      name: '游泳術',
+      description: '允許隊伍橫渡水域地形。',
       category: 'exploration',
       learnCost: 300,
     },
@@ -499,6 +507,7 @@ export const starterDatabase: Database = {
   ],
   materials: DEFAULT_MATERIALS,
   elements: generateFiveTierElements(),
+  terrains: DEFAULT_TERRAINS,
   monsters: [
     {
       id: 'goblin_scout',

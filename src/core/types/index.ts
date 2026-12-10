@@ -31,6 +31,7 @@ import type {
   SpellDefSchema,
   StatsSchema,
   StatusConditionSchema,
+  TerrainDefSchema,
   TileDataSchema,
   TriggerTypeSchema,
   WeatherStateSchema,
@@ -50,6 +51,7 @@ export type SpellDef = z.infer<typeof SpellDefSchema>;
 export type ItemDef = z.infer<typeof ItemDefSchema>;
 export type MaterialDef = z.infer<typeof MaterialDefSchema>;
 export type ElementAffixDef = z.infer<typeof ElementAffixDefSchema>;
+export type TerrainDef = z.infer<typeof TerrainDefSchema>;
 export type MonsterDef = z.infer<typeof MonsterDefSchema>;
 export type CharacterTemplate = z.infer<typeof CharacterTemplateSchema>;
 export type ShopDef = z.infer<typeof ShopDefSchema>;

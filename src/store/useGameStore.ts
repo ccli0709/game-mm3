@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 import { assetResolver } from '../assets/index.ts';
 import {
+  advanceGameTime,
   calculateMaxHp,
   calculateMaxSp,
+  calculateMoveMinutes,
   formatItemInstanceName,
   getEffectiveVisibility,
   getItemMaxDurability,
@@ -693,6 +695,19 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       );
       if (seamless.transitioned && seamless.targetMap && seamless.position) {
         const targetMap = seamless.targetMap;
+        const targetFloor =
+          targetMap.tiles[seamless.position.y][seamless.position.x].floorType;
+        const moveMin = calculateMoveMinutes(
+          targetMap.type,
+          targetFloor,
+          save.party,
+          project.database,
+        );
+        const timeStep = advanceGameTime(
+          save.day,
+          save.timeMinutes ?? 480,
+          moveMin,
+        );
         const exploredTarget = computeExploredTiles(
           targetMap,
           seamless.position,
@@ -702,6 +717,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         set({
           save: {
             ...save,
+            day: timeStep.day,
+            timeMinutes: timeStep.timeMinutes,
+            weather:
+              timeStep.crossedDays > 0 ? rollDailyWeather() : save.weather,
             mapId: targetMap.id,
             position: { ...seamless.position, facing: save.position.facing },
             exploredTiles: {
@@ -722,6 +741,18 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       return;
     }
 
+    const stepFloor = map.tiles[result.position.y][result.position.x].floorType;
+    const stepMinutes = calculateMoveMinutes(
+      map.type,
+      stepFloor,
+      save.party,
+      project.database,
+    );
+    const timeStep = advanceGameTime(
+      save.day,
+      save.timeMinutes ?? 480,
+      stepMinutes,
+    );
     const explored = computeExploredTiles(
       map,
       result.position,
@@ -731,6 +762,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
     let nextSave: SaveState = {
       ...save,
+      day: timeStep.day,
+      timeMinutes: timeStep.timeMinutes,
+      weather: timeStep.crossedDays > 0 ? rollDailyWeather() : save.weather,
       position: { ...result.position, facing: save.position.facing },
       exploredTiles: { ...save.exploredTiles, [save.mapId]: explored },
     };
@@ -1018,6 +1052,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         ...save,
         food: project.meta.rules.requireFoodOnRest ? save.food - 1 : save.food,
         day: save.day + 1,
+        timeMinutes: 480,
         weather: nextWeather,
         bank: {
           gold: bank.gold + goldInterest,

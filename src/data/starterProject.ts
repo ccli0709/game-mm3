@@ -20,6 +20,7 @@ export function createStarterSaveState(project: ProjectData): SaveState {
     bank: { gold: 0, gems: 0 },
     food: 20,
     day: 1,
+    timeMinutes: 480,
     weather: rollDailyWeather(),
     flags: {},
     triggeredEventIds: [],

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Plus, Sparkles, Trash2 } from 'lucide-react'
 import {
   DEFAULT_MAX_DURABILITY,
   DEFAULT_MATERIALS,
+  DEFAULT_TERRAINS,
   generateFiveTierElements,
   type AffixElementType,
   type ClassDef,
@@ -15,7 +16,9 @@ import {
   type SpellDef,
   type Stats,
   type StatusCondition,
+  type TerrainDef,
 } from '../../core/index.ts';
+import { assetResolver, BUILTIN_ASSET_CATALOG } from '../../assets/index.ts';
 import { zhTW } from '../../i18n/zh-TW.ts';
 import { AssetUploadPanel } from './AssetUploadPanel.tsx';
 import { DevComponentTag } from '../../ui/DevComponentTag.tsx';
@@ -32,6 +35,7 @@ type DbTab =
   | 'materials'
   | 'elements'
   | 'classes'
+  | 'terrains'
   | 'assets';
 
 const AFFIX_ELEMENT_LABELS: Record<AffixElementType, string> = {
@@ -77,10 +81,20 @@ export function DatabaseEditor({
       setSelectedId(project.database.elements[0]?.id ?? '');
     } else if (nextTab === 'classes') {
       setSelectedId(project.database.classes[0]?.id ?? '');
+    } else if (nextTab === 'terrains') {
+      setSelectedId(
+        (project.database.terrains.length > 0
+          ? project.database.terrains
+          : DEFAULT_TERRAINS)[0]?.id ?? 'stone',
+      );
     } else {
       setSelectedId(project.database.spells[0]?.id ?? '');
     }
   };
+
+  const terrainsList = DEFAULT_TERRAINS.map(
+    (def) => project.database.terrains.find((t) => t.id === def.id) ?? def,
+  );
 
   const selectedMonster = project.database.monsters.find(
     (m) => m.id === selectedId,
@@ -98,6 +112,7 @@ export function DatabaseEditor({
   const selectedClass = project.database.classes.find(
     (c) => c.id === selectedId,
   );
+  const selectedTerrain = terrainsList.find((t) => t.id === selectedId);
 
   const addEntry = () => {
     const id = `${tab}_${Date.now()}`;
@@ -228,7 +243,9 @@ export function DatabaseEditor({
             ? project.database.elements
             : tab === 'classes'
               ? project.database.classes
-              : project.database.spells;
+              : tab === 'terrains'
+                ? terrainsList
+                : project.database.spells;
 
   return (
     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
@@ -275,6 +292,13 @@ export function DatabaseEditor({
           onClick={() => switchTab('classes')}
         >
           職業表（{project.database.classes.length}）
+        </button>
+        <button
+          type="button"
+          className={`btn ${tab === 'terrains' ? 'btn-primary' : ''}`}
+          onClick={() => switchTab('terrains')}
+        >
+          地格表（{terrainsList.length}）
         </button>
         <button
           type="button"
@@ -336,9 +360,11 @@ export function DatabaseEditor({
                   預設22種
                 </button>
               )}
-              <button type="button" className="btn" onClick={addEntry}>
-                <Plus size={12} /> 新增
-              </button>
+              {tab !== 'terrains' && (
+                <button type="button" className="btn" onClick={addEntry}>
+                  <Plus size={12} /> 新增
+                </button>
+              )}
             </div>
           </div>
           {tab === 'items' ? (
@@ -1231,6 +1257,148 @@ export function DatabaseEditor({
                       <span>{sk.name}</span>
                     </label>
                   ))}
+                </div>
+              </div>
+            );
+          })()}
+
+          {tab === 'terrains' && selectedTerrain && (() => {
+            const updateTerrain = (patch: Partial<TerrainDef>) =>
+              onUpdateProject((prev) => {
+                const base = DEFAULT_TERRAINS.map(
+                  (def) => prev.database.terrains.find((t) => t.id === def.id) ?? def,
+                );
+                return {
+                  ...prev,
+                  database: {
+                    ...prev.database,
+                    terrains: base.map((t) =>
+                      t.id === selectedTerrain.id ? { ...t, ...patch } : t,
+                    ),
+                  },
+                };
+              });
+
+            const floorTexOptions = [
+              { value: 'floor_stone', label: '預設石板 (floor_stone)' },
+              { value: 'floor_grass', label: '預設草地 (floor_grass)' },
+              { value: 'floor_desert', label: '預設沙漠 (floor_desert)' },
+              { value: 'floor_water', label: '預設水域 (floor_water)' },
+              { value: 'floor_lava', label: '預設岩漿 (floor_lava)' },
+              { value: 'wall_stone', label: '石塊紋理 (wall_stone)' },
+              { value: 'wall_mountain', label: '山岩紋理 (wall_mountain)' },
+              ...project.assets.customTextures
+                .filter((t) => t.category === 'floor')
+                .map((t) => ({
+                  value: t.id,
+                  label: `自訂地板 - ${t.name} (${t.id})`,
+                })),
+            ];
+
+            const floorIconOptions = [
+              { value: '', label: '（無預設 2D 圖示）' },
+              ...BUILTIN_ASSET_CATALOG.filter((a) => a.category === 'monster').map(
+                (a) => ({
+                  value: a.id,
+                  label: `${a.name} (${a.id})`,
+                }),
+              ),
+              ...project.assets.customTextures
+                .filter((t) => t.category === 'monster')
+                .map((t) => ({
+                  value: t.id,
+                  label: `自訂圖示 - ${t.name} (${t.id})`,
+                })),
+            ];
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 480 }}>
+                <h3 style={{ margin: 0, color: '#d4af37' }}>
+                  {selectedTerrain.name} ({selectedTerrain.id})
+                </h3>
+                <div style={{ fontSize: 11, color: '#9aa3b2' }}>
+                  城鎮與地下城移動固定為 5 分鐘；野外依以下基礎分鐘數計算（石板基準 15 分鐘）。
+                </div>
+                <FieldRow
+                  label="地格名稱"
+                  value={selectedTerrain.name}
+                  onChange={(val) => updateTerrain({ name: val })}
+                />
+                <NumberRow
+                  label="野外基礎移動時間（分鐘）"
+                  value={selectedTerrain.baseMinutes}
+                  onChange={(val) =>
+                    updateTerrain({ baseMinutes: Math.max(1, val) })
+                  }
+                />
+                <SelectRow
+                  label="對應輔助技能（須隊伍全員持有才免懲罰）"
+                  value={selectedTerrain.requiredSkillId ?? ''}
+                  options={[
+                    { value: '', label: '（無需技能，不懲罰）' },
+                    ...project.database.skills.map((s) => ({
+                      value: s.id,
+                      label: `${s.name} (${s.id})`,
+                    })),
+                  ]}
+                  onChange={(val) =>
+                    updateTerrain({ requiredSkillId: val || undefined })
+                  }
+                />
+                <NumberRow
+                  label="未全員持有技能之移動時間倍率（如 2 = 2 倍）"
+                  value={selectedTerrain.penaltyMultiplier}
+                  onChange={(val) =>
+                    updateTerrain({ penaltyMultiplier: Math.max(1, val) })
+                  }
+                />
+                <SelectRow
+                  label="預設 2D 貼圖"
+                  value={selectedTerrain.defaultTextureId}
+                  options={floorTexOptions}
+                  onChange={(val) => updateTerrain({ defaultTextureId: val })}
+                />
+                <SelectRow
+                  label="預設 2D 圖示"
+                  value={selectedTerrain.defaultIconId ?? ''}
+                  options={floorIconOptions}
+                  onChange={(val) =>
+                    updateTerrain({ defaultIconId: val || undefined })
+                  }
+                />
+                <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginTop: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 11, color: '#9aa3b2' }}>貼圖預覽：</span>
+                    <img
+                      src={assetResolver.getDataUrl(selectedTerrain.defaultTextureId)}
+                      alt={selectedTerrain.defaultTextureId}
+                      width={36}
+                      height={36}
+                      style={{
+                        imageRendering: 'pixelated',
+                        border: '1px solid #2d3548',
+                        borderRadius: 4,
+                        background: '#0d0f14',
+                      }}
+                    />
+                  </div>
+                  {selectedTerrain.defaultIconId && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: 11, color: '#9aa3b2' }}>圖示預覽：</span>
+                      <img
+                        src={assetResolver.getDataUrl(selectedTerrain.defaultIconId)}
+                        alt={selectedTerrain.defaultIconId}
+                        width={36}
+                        height={36}
+                        style={{
+                          imageRendering: 'pixelated',
+                          border: '1px solid #2d3548',
+                          borderRadius: 4,
+                          background: '#0d0f14',
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             );

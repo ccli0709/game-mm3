@@ -5,6 +5,7 @@ import {
   StatsSchema,
   StatusConditionSchema,
 } from './common.ts';
+import { FloorTypeSchema } from './map.ts';
 
 /** 魔法學派 */
 export const MagicSchoolSchema = z.enum(['arcane', 'divine', 'none']);
@@ -199,6 +200,17 @@ export const ElementAffixDefSchema = z.object({
   priceMultiplier: z.number().min(0.1).default(1),
 });
 
+/** 地格類型定義（野外移動時間、技能懲罰倍率、預設 2D 貼圖與預設 2D 圖示） */
+export const TerrainDefSchema = z.object({
+  id: FloorTypeSchema,
+  name: z.string().min(1),
+  baseMinutes: z.number().int().min(1).default(15),
+  requiredSkillId: z.string().optional(),
+  penaltyMultiplier: z.number().min(1).default(2),
+  defaultTextureId: z.string().min(1).default('floor_stone'),
+  defaultIconId: z.string().optional(),
+});
+
 /** 資料庫總表 */
 export const DatabaseSchema = z.object({
   races: z.array(RaceDefSchema),
@@ -208,6 +220,7 @@ export const DatabaseSchema = z.object({
   items: z.array(ItemDefSchema),
   materials: z.array(MaterialDefSchema).default([]),
   elements: z.array(ElementAffixDefSchema).default([]),
+  terrains: z.array(TerrainDefSchema).default([]),
   monsters: z.array(MonsterDefSchema),
   hirelings: z.array(CharacterTemplateSchema),
   shops: z.array(ShopDefSchema),

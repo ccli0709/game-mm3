@@ -14,6 +14,7 @@ export const EdgeTypeSchema = z.enum([
 export const FloorTypeSchema = z.enum([
   'grass',
   'stone',
+  'desert',
   'water',
   'lava',
   'forest',
