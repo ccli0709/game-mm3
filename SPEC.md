@@ -44,7 +44,7 @@
 | 後台 | TCA 事件積木編輯器 | [EventBlockEditor.tsx](file:///d:/Repositories/game-mm3/src/editor/map-editor/EventBlockEditor.tsx) |
 | 後台 | 拖拉式野外世界地圖編輯器 | [WorldMapEditorModal.tsx](file:///d:/Repositories/game-mm3/src/editor/map-editor/WorldMapEditorModal.tsx) |
 | 後台 | 地圖傳送有向關聯檢視器 | [MapGraphViewerModal.tsx](file:///d:/Repositories/game-mm3/src/editor/map-editor/MapGraphViewerModal.tsx) |
-| 後台 | 資料庫（怪物 / 道具 / 材質 / 元素 / 法術 / 職業） | [DatabaseEditor.tsx](file:///d:/Repositories/game-mm3/src/editor/db-editor/DatabaseEditor.tsx) |
+| 後台 | 資料庫（怪物 / 道具 / 材質 / 元素 / 法術 / 職業 / 地格） | [DatabaseEditor.tsx](file:///d:/Repositories/game-mm3/src/editor/db-editor/DatabaseEditor.tsx) |
 
 ---
 
@@ -55,32 +55,32 @@ src/
 ├── core/                         # 核心領域模型與純公式（零 React/Three 依賴）
 │   ├── schemas/                  # Zod Schemas: common, database, map, event, quest, project, save
 │   ├── types/                    # 由 Zod 推導出的共用 TypeScript 型別
-│   └── formulas/                 # combat.ts（基礎戰鬥/HP/SP 公式）、equipment.ts（22 材質、5 系×5 級元素詞綴、耐久修裝與角色戰鬥總計）
+│   └── formulas/                 # combat.ts（日夜能見度/地格移動耗時/時間進位/HP/SP 公式）、equipment.ts（22 材質、5 系×5 級元素詞綴、耐久修裝與角色戰鬥總計）
 ├── engine/                       # 純邏輯遊戲引擎
-│   ├── movement/                 # grid.ts（網格移動、90°轉向、雙向牆面碰撞、視野探索、朝向判定）
+│   ├── movement/                 # grid.ts（網格移動、90°轉向、雙向牆面碰撞、野外無縫跨圖、視線阻擋判定）
 │   ├── combat/                   # battle.ts（遠距/近戰階段、隨機目標、敵人 AI、撤退機率公式）
 │   ├── events/                   # interpreter.ts（TCA 條件檢查、動作執行、傳送確認請求）
 │   └── quests/                   # tracker.ts（依 flags 推導任務階段進度）
-├── renderer/                     # FirstPersonViewport.tsx（Three.js 場景、Billboard、Lerp 與撞牆彈回）
-├── assets/                       # resolver/AssetResolver.ts（程序化像素貼圖生成 + 自訂 Base64 貼圖覆寫）
+├── renderer/                     # FirstPersonViewport.tsx（Three.js 場景、Billboard、Lerp、3D 日月雲層、野外 8 格延展與閉眼動畫）
+├── assets/                       # resolver/AssetResolver.ts（程序化像素貼圖/2D 地格圖示生成 + 自訂 Base64 貼圖覆寫）
 ├── storage/                      # indexeddb/projectStorage.ts, exporter/jsonExporter.ts
 ├── data/                         # 繁體中文預設資料
-│   ├── database/                 # starterDatabase.ts（2 種族、10 職業、技能、法術、無前綴基底道具、22 材質、25 元素詞綴、怪物、傭兵、商店）
+│   ├── database/                 # starterDatabase.ts（2 種族、10 職業、技能含登山/游泳、法術、無前綴基底道具、22 材質、25 元素詞綴、10 種地格、怪物、傭兵、商店）
 │   ├── maps/                     # starterMaps.ts（湧泉鎮 16×16、古老地窖 16×16）
 │   ├── starterProject.json       # 預設遊戲設定檔（Dev 模式可直接寫入更新）
 │   └── starterProject.ts         # createStarterProject / createStarterSaveState
 ├── i18n/                         # zh-TW.ts（繁體中文介面字典）
 ├── store/                        # useGameStore.ts（Zustand 全域狀態與流程串接）
 ├── ui/                           # 遊玩模式介面
-│   ├── PlayView.tsx              # 主畫面布局、鍵盤與按鈕控制、對話/傳送確認框
+│   ├── PlayView.tsx              # 主畫面布局、鍵盤快捷鍵(M/R/T/空白鍵)、日期時間與按鈕控制
 │   ├── hud/                      # Minimap.tsx（戰爭迷霧 + 巫師之眼透視 + 箭頭標示）、PartyBar.tsx
 │   ├── combat/                   # CombatOverlay.tsx（遠距半透明疊加、隨機目標、階段/撤退控制）
-│   ├── panels/                   # PartyCharacterModal.tsx（左右切換隊員、背包/法術書分頁、轉交與 ? 提示）、ShopModal.tsx（8 類城鎮設施與修裝）、HirelingModal.tsx、QuestLogModal.tsx
+│   ├── panels/                   # PartyCharacterModal.tsx、ShopModal.tsx、HirelingModal.tsx、QuestLogModal.tsx、WorldMapScrollModal.tsx（手持羊皮紙捲軸雙分頁地圖）
 │   └── dialogs/                  # DialogBox.tsx、PasswordPromptModal.tsx
 └── editor/                       # 後台編輯器介面
     ├── layout/                   # EditorView.tsx（4 分頁、自動儲存提示、匯入/匯出、Dev 寫入預設檔）
-    ├── map-editor/               # MapEventEditor.tsx（類型樹狀清單、樣板生成/重新生成、刪除確認）、mapGenerator.ts（DFS 迷宮與城鎮設施房間）、MapGraphViewerModal.tsx（有向傳送關聯圖）、EventBlockEditor.tsx（TCA 積木 + 上下排序）
-    ├── db-editor/                # DatabaseEditor.tsx（怪物/道具樹狀/材質/元素樹狀/法術/職業表 CRUD）、AssetUploadPanel.tsx（自訂 2D 貼圖）
+    ├── map-editor/               # MapEventEditor.tsx（類型樹狀清單、一鍵舖滿、樣板生成/重新生成）、WorldMapEditorModal.tsx、MapGraphViewerModal.tsx、EventBlockEditor.tsx
+    ├── db-editor/                # DatabaseEditor.tsx（怪物/道具/材質/元素/法術/職業/地格表 CRUD）、AssetUploadPanel.tsx（自訂 2D 貼圖）
     ├── quest-editor/             # QuestEditor.tsx（任務階段編輯 + 全域旗標總覽）
     └── linter/                   # contentLinter.ts（靜態檢查與 BFS 連通性）、LinterAndExportTab.tsx
 ```
@@ -90,15 +90,19 @@ src/
 ## 3. 核心遊戲系統規格（已實作行為）
 
 ### 3.1 世界與地圖探索
-* **地圖與地格**：預設 **16×16** 格（`outdoor` / `town` / `dungeon`），每格獨立設定地板類型（草地、石板、水域、岩漿、森林、山脈、陷阱、傳送點、旋轉格）與四向邊界（無牆面、實體牆、木門、上鎖鐵門、暗門）。
-* **移動控制與物理回饋**：
-  * 鍵盤：`W/S`（`↑/↓`）前後移動、`Q/E`（`←/→`）左/右轉向、`A/D` 左/右平移、`空白鍵`/`Enter` 互動。
+* **地圖與地格**：預設 **16×16** 格（`outdoor` / `town` / `dungeon`），每格獨立設定地板類型（草地、石板、沙漠、水域、岩漿、森林、山脈、陷阱坑、旋轉格、傳送點）與四向邊界（無牆面、實體牆、木門、上鎖鐵門、暗門）；支援地格預設 2D 貼圖與 2D 圖示（森林、山脈、傳送點、陷阱坑等）於 3D 場景渲染。
+* **移動控制、快捷鍵與物理回饋**：
+  * 鍵盤：`W/S`（`↑/↓`）前後移動、`Q/E`（`←/→`）左/右轉向、`A/D` 左/右平移、`空白鍵`/`Enter` 互動、`M` 檢視捲軸地圖、`R` 紮營休息（觸發 2 秒上下閉眼動畫）、`T` 任務日誌。
   * 被牆壁或門擋住時，攝影機觸發前衝並彈回的碰撞回饋。
-* **小地圖與經典探索法術**：
-  * 預設開啟戰爭迷霧小地圖，以金色 SVG 箭頭標示玩家位置與朝向。
-  * **巫師之眼（Wizard Eye）**：施放後於小地圖額外透視附近地格、紅色怪物點（`●`）與紫色暗門。
-  * **勞埃德信標（Lloyd's Beacon）**：支援「設置信標」與跨地圖「傳送返回」。
-  * **天氣與能見度系統**：城鎮／野外地圖具備每日隨機天氣（晴天 75%、陰天 15% 且 25% 起霧、雨天 10%）與對應天空貼圖（`sky_sunny` / `sky_cloudy` / `sky_rainy`）及 3D 霧氣距離；陰天無霧能見度 75%、陰天起霧與雨天能見度 25%，會直接影響敵我遠距射擊與攻擊法術的命中率與傷害。
+* **時間、地格移動耗時與野外無縫世界**：
+  * 城鎮／地下城每格固定消耗 **5 分鐘**；野外依資料庫「地格表」計算（石板基準 **15 分鐘**、沙漠 **25 分鐘**等），若該地格設定對應輔助技能（如登山術、游泳術）且存活隊員未全員持有，移動耗時乘上懲罰倍率。
+  * 野外地圖可於世界地圖編輯器編排 `worldCoord`：相鄰側無提示直接無縫跨圖並在 3D 視野外圍延伸 8 格顯示相鄰地形；無相鄰側延伸不可通行的深海海域。
+* **捲軸地圖、小地圖與探索法術**：
+  * **羊皮紙捲軸地圖（`M`）**：包含「目前地圖詳細版（已探索地格、地標、人物與自身位置）」與「世界地圖情報（重要地標與已接任務）」雙分頁翻頁動畫。
+  * **右上角戰爭迷霧小地圖**：以金色 SVG 箭頭標示玩家位置與朝向；**巫師之眼（Wizard Eye）** 可透視附近地格、紅色怪物點與紫色暗門；**勞埃德信標（Lloyd's Beacon）** 支援設置信標與跨地圖傳送返回。
+  * **天氣、日夜天象與能見度系統**：城鎮／野外具備每日隨機天氣（晴 75%、陰 15% 且 25% 起霧、雨 10%）與 3D 動態天空：
+    * **太陽／月亮與能見度**：晴天太陽 `06:00` 由正東方升起、`18:00` 落入正西方；`06:00~08:00` 能見度依分鐘由 `75%` 升至 `100%`，`16:00~18:00` 由 `100%` 降至 `75%`；夜間（`18:00~06:00`）出現月亮、雲層轉淺灰且能見度為 `75%`；陰天起霧與雨天為 `25%`，直接影響敵我遠距／魔法命中與傷害。
+    * **循環雲層**：晴天與陰天雲層每 10 分鐘由北向南緩慢移動並循環。
 
 ### 3.2 隊伍、角色管理與傭兵招募
 * **隊伍編制**：最多 **6 人**（預設 4 名角色：亞瑟/騎士、希爾薇/弓箭手、羅蘭/牧師、梅林/法師，另可招募最多 2 名傭兵）。
@@ -136,8 +140,8 @@ src/
 * **Phase 5（裝備詞綴、探索法術、耐久與編輯器強化）**：主體已完成
   * **裝備與詞綴系統**：10 大 MM3 經典職業、22 種材質資料庫、5 系 × 5 級元素詞綴資料庫（可於後台隨機生成五級並編輯）；基底裝備去前綴，商店／掉寶／隨機事件依稀有度動態附加「元素-材質-基底名」前綴並加乘傷害與元素抗性；`enableDurability` 裝備損耗、破損禁裝與鐵匠修裝流程。
   * **法術系統**：探索法術（照明術、跳躍術、飄浮術、水上飄、穿透術、城市傳送）與一次性卷軸（`scroll`）；法術表可關聯元素表項目，施放攻擊或 `buff` 法術時套用對應元素傷害／抗性加成。
-  * **後台編輯器強化**：道具表與元素表樹狀分類清單、**職業表** CRUD（可編輯基本屬性調整、5 系初始元素抗性、初始魔法書、預設次要技能、近戰/遠距/魔法初始加成、能否持盾與能否使用魔法）；地圖列表依「野外／城鎮／地下城」樹狀分類與名稱排序、新增樣板與既有地圖重新隨機生成（地下城 DFS 牆壁迷宮、城鎮設施置於 1×1 或 2×2 獨立房間）、地圖刪除確認、以及支援拖曳／縮放／點擊跳轉的有向地圖關聯檢視器。
-  * **環境與品質**：城鎮／野外每日天氣貼圖與能見度戰鬥系統；`EditorView` 延遲載入與 `three`／`vendor`／`icons` `manualChunks` 拆包；核心公式、視線阻擋與戰鬥單元測試。
+  * **後台編輯器強化**：道具表與元素表樹狀分類清單、**職業表** CRUD、**地格表** CRUD（野外移動耗時、輔助技能、懲罰倍率、預設 2D 貼圖含沙漠／岩漿、預設 2D 圖示含森林／山脈／傳送點／陷阱坑）；地圖列表依「野外／城鎮／地下城」樹狀分類與名稱排序、新增樣板與既有地圖重新隨機生成、**一鍵舖滿**（可勾選清空 2D 圖示與事件）、地圖刪除確認、拖拉式世界地圖編輯器與有向地圖關聯檢視器、以及可切換顯示的 Dev 元件識別標籤（`showComponentTags`）。
+  * **環境與品質**：城鎮／野外 3D 日夜天象、循環雲層與動態能見度系統；`EditorView` 延遲載入與 `three`／`vendor`／`icons` `manualChunks` 拆包；核心公式、移動時間、視線阻擋、無縫跨圖與戰鬥單元測試（11 項全數通過）。
   * **尚未實作（後續擴充）**：`.zip` 專案包匯出/匯入（抽離大型自訂貼圖）、多區塊大世界與多陣營聲望範例劇本（見 4.3 規劃）。
 
 ### 4.2 原版參考資料（對照 `story/` 原版《魔法門III》說明與攻略整理）
