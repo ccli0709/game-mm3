@@ -112,6 +112,7 @@ body,
 }
 
 .sidebar {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -231,6 +232,7 @@ body,
 }
 
 .modal-card {
+  position: relative;
   width: min(560px, 92vw);
   max-height: 80vh;
   overflow-y: auto;
@@ -507,6 +509,7 @@ body,
 }
 
 .scroll-parchment {
+  position: relative;
   flex: 1;
   min-height: 0;
   background: linear-gradient(180deg, #ecdab0 0%, #e1c790 50%, #d4b474 100%);

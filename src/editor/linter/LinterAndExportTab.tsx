@@ -89,6 +89,26 @@ export function LinterAndExportTab({
           啟用裝備耐久度損壞與鐵匠修裝
         </label>
 
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+          <input
+            type="checkbox"
+            checked={Boolean(project.meta.rules.showComponentTags)}
+            onChange={(e) =>
+              onUpdateProject((prev) => ({
+                ...prev,
+                meta: {
+                  ...prev.meta,
+                  rules: {
+                    ...prev.meta.rules,
+                    showComponentTags: e.target.checked,
+                  },
+                },
+              }))
+            }
+          />
+          顯示畫面元件識別標籤（@檔名，方便指定修改位置）
+        </label>
+
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
           <button
             type="button"

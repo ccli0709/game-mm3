@@ -8,6 +8,7 @@ import {
   type CombatState,
 } from '../../engine/index.ts';
 import { zhTW } from '../../i18n/zh-TW.ts';
+import { DevComponentTag } from '../DevComponentTag.tsx';
 
 interface CombatOverlayProps {
   combat: CombatState;
@@ -172,6 +173,7 @@ export function CombatOverlay({
           : 'rgba(8, 10, 14, 0.82)',
       }}
     >
+      <DevComponentTag name="CombatOverlay.tsx" corner="top-left" />
       {/* 上方階段條 */}
       <div
         style={{

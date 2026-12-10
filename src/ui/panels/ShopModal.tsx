@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { assetResolver } from '../../assets/index.ts';
+import { DevComponentTag } from '../DevComponentTag.tsx';
 import {
   formatItemInstanceName,
   getItemMaxDurability,
@@ -80,6 +81,7 @@ export function ShopModal({
         style={{ width: 'min(720px, 94vw)' }}
         onClick={(e) => e.stopPropagation()}
       >
+        <DevComponentTag name="ShopModal.tsx" corner="bottom-left" />
         <div
           style={{
             display: 'flex',

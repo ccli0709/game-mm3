@@ -1,5 +1,6 @@
 import type { QuestDef, SaveState } from '../../core/index.ts';
 import { computeQuestProgress } from '../../engine/index.ts';
+import { DevComponentTag } from '../DevComponentTag.tsx';
 
 interface QuestLogModalProps {
   quests: QuestDef[];
@@ -13,6 +14,7 @@ export function QuestLogModal({ quests, save, onClose }: QuestLogModalProps) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <DevComponentTag name="QuestLogModal.tsx" corner="bottom-left" />
         <div
           style={{
             display: 'flex',

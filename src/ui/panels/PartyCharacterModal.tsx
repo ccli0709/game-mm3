@@ -19,6 +19,7 @@ import {
   type SaveState,
 } from '../../core/index.ts';
 import { zhTW } from '../../i18n/zh-TW.ts';
+import { DevComponentTag } from '../DevComponentTag.tsx';
 
 const ELEMENT_SHORT_LABELS: Record<AffixElementType, string> = {
   fire: '火',
@@ -128,6 +129,7 @@ export function PartyCharacterModal({
           className="modal-card"
           style={{ width: 'min(700px, 84vw)' }}
         >
+          <DevComponentTag name="PartyCharacterModal.tsx" corner="bottom-left" />
         <div
           style={{
             display: 'flex',

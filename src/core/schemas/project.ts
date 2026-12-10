@@ -27,6 +27,7 @@ export const ProjectMetaSchema = z.object({
   rules: z.object({
     requireFoodOnRest: z.boolean().default(true),
     enableDurability: z.boolean().default(false),
+    showComponentTags: z.boolean().default(false),
   }),
 });
 

@@ -27,6 +27,25 @@
 1. **遊玩模式（Play Mode）**：第一人稱 3D 主視窗、6 人頭像列、戰爭迷霧小地圖、羅盤、任務日誌、角色 18 格背包/法術書、冒險者酒館、距離階段制戰鬥與對話 UI。
 2. **後台編輯器（Editor Mode）**：地圖與事件編輯、資料庫與自訂貼圖上傳、任務與旗標總覽、Content Linter 與匯出/匯入，支援從任意選取格位點擊 **「從此格位試玩」**。
 
+### 1.3 常用畫面元件速查表（UI Component Quick Reference）
+> 可於後台編輯器 **「Linter 與匯出」→ 專案規則 → 勾選「顯示畫面元件識別標籤（`@檔名`）」**（`meta.rules.showComponentTags`），在各畫面角落即時顯示對應元件檔名。
+
+| 模式 | 畫面 / 功能 | 對應元件檔案 |
+| :--- | :--- | :--- |
+| 遊玩 | 主畫面 / 側邊欄 / 資源與按鈕控制 | [PlayView.tsx](file:///d:/Repositories/game-mm3/src/ui/PlayView.tsx) |
+| 遊玩 | 3D 第一人稱場景 / 天空 / 遠景延伸 | [FirstPersonViewport.tsx](file:///d:/Repositories/game-mm3/src/renderer/FirstPersonViewport.tsx) |
+| 遊玩 | 右上角戰爭迷霧小地圖 | [Minimap.tsx](file:///d:/Repositories/game-mm3/src/ui/hud/Minimap.tsx) |
+| 遊玩 | 距離階段制戰鬥畫面與指令列 | [CombatOverlay.tsx](file:///d:/Repositories/game-mm3/src/ui/combat/CombatOverlay.tsx) |
+| 遊玩 | 角色視窗（屬性 / 背包 / 法術書 / 轉交） | [PartyCharacterModal.tsx](file:///d:/Repositories/game-mm3/src/ui/panels/PartyCharacterModal.tsx) |
+| 遊玩 | 城鎮設施（商店 / 神殿 / 訓練場 / 公會 / 銀行 / 旅館） | [ShopModal.tsx](file:///d:/Repositories/game-mm3/src/ui/panels/ShopModal.tsx) |
+| 遊玩 | 手持羊皮紙捲軸地圖（詳細地圖 / 世界情報） | [WorldMapScrollModal.tsx](file:///d:/Repositories/game-mm3/src/ui/panels/WorldMapScrollModal.tsx) |
+| 遊玩 | 任務日誌彈窗 | [QuestLogModal.tsx](file:///d:/Repositories/game-mm3/src/ui/panels/QuestLogModal.tsx) |
+| 後台 | 地圖列表 / 地格筆刷 / 四向邊界 / 生成點 | [MapEventEditor.tsx](file:///d:/Repositories/game-mm3/src/editor/map-editor/MapEventEditor.tsx) |
+| 後台 | TCA 事件積木編輯器 | [EventBlockEditor.tsx](file:///d:/Repositories/game-mm3/src/editor/map-editor/EventBlockEditor.tsx) |
+| 後台 | 拖拉式野外世界地圖編輯器 | [WorldMapEditorModal.tsx](file:///d:/Repositories/game-mm3/src/editor/map-editor/WorldMapEditorModal.tsx) |
+| 後台 | 地圖傳送有向關聯檢視器 | [MapGraphViewerModal.tsx](file:///d:/Repositories/game-mm3/src/editor/map-editor/MapGraphViewerModal.tsx) |
+| 後台 | 資料庫（怪物 / 道具 / 材質 / 元素 / 法術 / 職業） | [DatabaseEditor.tsx](file:///d:/Repositories/game-mm3/src/editor/db-editor/DatabaseEditor.tsx) |
+
 ---
 
 ## 2. 模組化目錄結構（實際實作架構）

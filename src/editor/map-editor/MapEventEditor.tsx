@@ -20,6 +20,7 @@ import { EventBlockEditor } from './EventBlockEditor.tsx';
 import { generateMapFromTemplate } from './mapGenerator.ts';
 import { MapGraphViewerModal } from './MapGraphViewerModal.tsx';
 import { WorldMapEditorModal } from './WorldMapEditorModal.tsx';
+import { DevComponentTag } from '../../ui/DevComponentTag.tsx';
 
 type MapType = MapData['type'];
 
@@ -274,6 +275,7 @@ export function MapEventEditor({
   return (
     <div
       style={{
+        position: 'relative',
         display: 'grid',
         gridTemplateColumns: '220px 1fr 330px',
         gap: 12,
@@ -281,6 +283,7 @@ export function MapEventEditor({
         minHeight: 0,
       }}
     >
+      <DevComponentTag name="MapEventEditor.tsx" corner="bottom-left" />
       {/* 左側：地圖清單與筆刷 */}
       <div className="sidebar">
         <div className="panel-box">
@@ -693,7 +696,8 @@ export function MapEventEditor({
           )}
         </div>
 
-        <div className="panel-box">
+        <div className="panel-box" style={{ position: 'relative' }}>
+          <DevComponentTag name="EventBlockEditor.tsx" corner="bottom-right" />
           <EventBlockEditor
             mapId={currentMap.id}
             x={selectedTile.x}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Compass, MapPin, ScrollText, X } from 'lucide-react';
 import type { EventData, Facing, MapData, ProjectData, SaveState } from '../../core/index.ts';
 import { computeQuestProgress } from '../../engine/index.ts';
+import { DevComponentTag } from '../DevComponentTag.tsx';
 
 interface WorldMapScrollModalProps {
   project: ProjectData;
@@ -141,6 +142,7 @@ export function WorldMapScrollModal({
         <div className="scroll-roller" />
 
         <div className="scroll-parchment">
+          <DevComponentTag name="WorldMapScrollModal.tsx" corner="bottom-left" />
           {/* 頂部標題與分頁切換 */}
           <div
             style={{

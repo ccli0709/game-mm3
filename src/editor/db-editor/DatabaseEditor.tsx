@@ -18,6 +18,7 @@ import {
 } from '../../core/index.ts';
 import { zhTW } from '../../i18n/zh-TW.ts';
 import { AssetUploadPanel } from './AssetUploadPanel.tsx';
+import { DevComponentTag } from '../../ui/DevComponentTag.tsx';
 
 interface DatabaseEditorProps {
   project: ProjectData;
@@ -230,7 +231,8 @@ export function DatabaseEditor({
               : project.database.spells;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
+    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
+      <DevComponentTag name="DatabaseEditor.tsx" corner="bottom-right" />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button
           type="button"

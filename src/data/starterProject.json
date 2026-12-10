@@ -11,7 +11,8 @@
     },
     "rules": {
       "requireFoodOnRest": true,
-      "enableDurability": false
+      "enableDurability": false,
+      "showComponentTags": true
     }
   },
   "database": {

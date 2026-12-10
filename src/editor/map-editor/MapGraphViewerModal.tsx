@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import type { MapData, ProjectData } from '../../core/index.ts';
+import { DevComponentTag } from '../../ui/DevComponentTag.tsx';
 
 interface MapGraphViewerModalProps {
   project: ProjectData;
@@ -115,6 +116,7 @@ export function MapGraphViewerModal({
         }}
         onClick={(e) => e.stopPropagation()}
       >
+        <DevComponentTag name="MapGraphViewerModal.tsx" corner="bottom-left" />
         <div
           style={{
             display: 'flex',

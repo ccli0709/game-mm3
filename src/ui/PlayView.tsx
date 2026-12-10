@@ -18,6 +18,7 @@ import { getEffectiveVisibility, getWeatherLabel } from '../core/index.ts';
 import { hasLineOfSight, isFacingTarget } from '../engine/index.ts';
 import { FirstPersonViewport } from '../renderer/index.ts';
 import { useGameStore } from '../store/index.ts';
+import { DevComponentTag } from './DevComponentTag.tsx';
 import { CombatOverlay } from './combat/CombatOverlay.tsx';
 import { DialogBox } from './dialogs/DialogBox.tsx';
 import { PasswordPromptModal } from './dialogs/PasswordPromptModal.tsx';
@@ -187,6 +188,7 @@ export function PlayView() {
           lightBoost={Boolean(save.activeBuffs?.light)}
           weather={save.weather}
         />
+        <DevComponentTag name="FirstPersonViewport.tsx" corner="top-left" />
 
         {systemMessage && !combat && dialogQueue.length === 0 && (
           <div className="system-toast">{systemMessage}</div>
@@ -275,7 +277,9 @@ export function PlayView() {
 
       {/* 右側資訊與導航欄 */}
       <aside className="sidebar">
-        <div className="panel-box">
+        <DevComponentTag name="PlayView.tsx" corner="bottom-right" />
+        <div className="panel-box" style={{ position: 'relative' }}>
+          <DevComponentTag name="Minimap.tsx" corner="bottom-left" />
           <div className="panel-title">
             <span>{currentMap.name}</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>

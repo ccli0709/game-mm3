@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { MapData, ProjectData } from '../../core/index.ts';
 import { syncOutdoorWorldBorders } from '../../engine/index.ts';
+import { DevComponentTag } from '../../ui/DevComponentTag.tsx';
 
 interface WorldMapEditorModalProps {
   project: ProjectData;
@@ -80,6 +81,7 @@ export function WorldMapEditorModal({
         }}
         onClick={(e) => e.stopPropagation()}
       >
+        <DevComponentTag name="WorldMapEditorModal.tsx" corner="bottom-left" />
         <div
           style={{
             display: 'flex',
