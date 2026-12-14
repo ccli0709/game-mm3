@@ -223,6 +223,11 @@ export function EventBlockEditor({
                 <option value="building_tavern">冒險者酒館</option>
                 <option value="building_bank">銀行</option>
                 <option value="building_inn">旅館</option>
+                <option value="entrance_town">城鎮入口</option>
+                <option value="entrance_dungeon">地窖入口</option>
+                <option value="chest_wood">木頭寶箱</option>
+                <option value="chest_iron">鐵製寶箱</option>
+                <option value="chest_gold">黃金寶箱</option>
                 {project.assets.customTextures
                   .filter((t) => t.category === 'monster')
                   .map((t) => (

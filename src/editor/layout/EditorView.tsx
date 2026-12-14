@@ -25,6 +25,17 @@ export function EditorView() {
   } = useGameStore();
 
   const [tab, setTab] = useState<EditorTab>('map');
+  const [mapJumpTarget, setMapJumpTarget] = useState<{
+    mapId: string;
+    x: number;
+    y: number;
+    seq: number;
+  } | null>(null);
+  const [questReturnTarget, setQuestReturnTarget] = useState<{
+    questId: string;
+    stageIdx: number;
+    questTitle: string;
+  } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [devSaveStatus, setDevSaveStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -161,16 +172,32 @@ export function EditorView() {
       <div style={{ flex: 1, minHeight: 0 }}>
         {tab === 'map' && (
           <MapEventEditor
+            key={mapJumpTarget?.seq ?? 0}
             project={project}
             onUpdateProject={updateProject}
             onPlaytest={playtestFromTile}
+            initialTarget={mapJumpTarget}
+            returnQuestLabel={questReturnTarget?.questTitle}
+            onReturnToQuest={
+              questReturnTarget ? () => setTab('quest') : undefined
+            }
           />
         )}
         {tab === 'db' && (
           <DatabaseEditor project={project} onUpdateProject={updateProject} />
         )}
         {tab === 'quest' && (
-          <QuestEditor project={project} onUpdateProject={updateProject} />
+          <QuestEditor
+            project={project}
+            onUpdateProject={updateProject}
+            initialQuestId={questReturnTarget?.questId}
+            initialStageIdx={questReturnTarget?.stageIdx}
+            onJumpToMap={(mapId, x, y, questId, stageIdx, questTitle) => {
+              setQuestReturnTarget({ questId, stageIdx, questTitle });
+              setMapJumpTarget({ mapId, x, y, seq: Date.now() });
+              setTab('map');
+            }}
+          />
         )}
         {tab === 'linter' && (
           <LinterAndExportTab

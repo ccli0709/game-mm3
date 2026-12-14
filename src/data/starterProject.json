@@ -4246,21 +4246,10 @@
       ],
       "spawns": [
         {
-          "id": "spawn_town_fountain_1",
+          "id": "spawn_1797260853456",
           "position": {
-            "x": 8,
-            "y": 5
-          },
-          "monsterIds": [
-            "ghost_wisp"
-          ],
-          "respawnable": false
-        },
-        {
-          "id": "spawn_town_fountain_2",
-          "position": {
-            "x": 4,
-            "y": 1
+            "x": 12,
+            "y": 4
           },
           "monsterIds": [
             "goblin_scout"
@@ -4268,10 +4257,21 @@
           "respawnable": false
         },
         {
-          "id": "spawn_town_fountain_3",
+          "id": "spawn_1797260871704",
           "position": {
-            "x": 4,
-            "y": 13
+            "x": 14,
+            "y": 10
+          },
+          "monsterIds": [
+            "goblin_scout"
+          ],
+          "respawnable": false
+        },
+        {
+          "id": "spawn_1797260876279",
+          "position": {
+            "x": 6,
+            "y": 1
           },
           "monsterIds": [
             "goblin_scout"
@@ -15995,25 +15995,6 @@
       ]
     },
     {
-      "id": "evt_town_fountain_chest_1",
-      "name": "寶箱 #1",
-      "mapId": "town_fountain",
-      "x": 12,
-      "y": 6,
-      "trigger": "on_interact",
-      "repeatable": false,
-      "conditionMode": "all",
-      "conditions": [],
-      "actions": [
-        {
-          "type": "give_random_items",
-          "minCount": 1,
-          "maxCount": 2,
-          "rarity": 15
-        }
-      ]
-    },
-    {
       "id": "evt_map_1796662823925_chest_1",
       "name": "寶箱 #1",
       "mapId": "map_1796662823925",
@@ -16089,10 +16070,78 @@
           "confirmText": "是否出城？"
         }
       ]
+    },
+    {
+      "id": "evt_1797261723417",
+      "name": "在泉頂鎮北方取得地窖鑰匙並前往入",
+      "mapId": "town_fountain",
+      "x": 6,
+      "y": 14,
+      "trigger": "on_interact",
+      "repeatable": false,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "show_dialog",
+          "speaker": "NPC",
+          "text": "在泉頂鎮北方取得地窖鑰匙並前往入口。"
+        },
+        {
+          "type": "set_flag",
+          "flagKey": "quest_crypt_started",
+          "value": true
+        }
+      ],
+      "spriteAssetId": "npc_elder"
+    },
+    {
+      "id": "evt_1797262328911",
+      "name": "事件 (12, 3)",
+      "mapId": "town_fountain",
+      "x": 12,
+      "y": 3,
+      "trigger": "on_interact",
+      "repeatable": false,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "give_random_items",
+          "minCount": 2,
+          "maxCount": 4,
+          "rarity": 30
+        }
+      ],
+      "spriteAssetId": "chest_wood"
+    },
+    {
+      "id": "evt_1797262527919",
+      "name": "使用鑰匙開啟地窖深處的鐵門。",
+      "mapId": "dungeon_crypt",
+      "x": 14,
+      "y": 1,
+      "trigger": "on_interact",
+      "repeatable": false,
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "show_dialog",
+          "speaker": "NPC",
+          "text": "使用鑰匙開啟地窖深處的鐵門。"
+        },
+        {
+          "type": "set_flag",
+          "flagKey": "crypt_gate_opened",
+          "value": true
+        }
+      ]
     }
   ],
   "quests": [
     {
+      "prerequisiteQuestIds": [],
       "id": "quest_main_crypt",
       "title": "古老地窖之謎",
       "category": "main",
@@ -16101,12 +16150,37 @@
         {
           "index": 0,
           "description": "在泉頂鎮北方取得地窖鑰匙並前往入口。",
-          "requiredFlagKey": "quest_crypt_started",
-          "requiredFlagValue": true
+          "requiredFlagKey": "crypt_gate_opened",
+          "requiredFlagValue": true,
+          "mapId": "town_fountain",
+          "targetPos": {
+            "x": 6,
+            "y": 14
+          }
         },
         {
           "index": 1,
           "description": "使用鑰匙開啟地窖深處的鐵門。",
+          "requiredFlagKey": "quest_crypt_started",
+          "requiredFlagValue": true,
+          "mapId": "dungeon_crypt",
+          "targetPos": {
+            "x": 14,
+            "y": 1
+          }
+        }
+      ]
+    },
+    {
+      "prerequisiteQuestIds": [],
+      "id": "quest_1797260211079",
+      "title": "新任務",
+      "category": "side",
+      "summary": "任務簡介...",
+      "stages": [
+        {
+          "index": 0,
+          "description": "完成第一階段目標",
           "requiredFlagKey": "crypt_gate_opened",
           "requiredFlagValue": true
         }

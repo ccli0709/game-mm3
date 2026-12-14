@@ -305,7 +305,14 @@ export function DatabaseEditor({
           className={`btn ${tab === 'assets' ? 'btn-primary' : ''}`}
           onClick={() => setTab('assets')}
         >
-          自訂 2D 貼圖（{project.assets.customTextures.length}）
+          自訂 2D 貼圖（
+          {
+            new Set([
+              ...BUILTIN_ASSET_CATALOG.map((b) => b.id),
+              ...project.assets.customTextures.map((c) => c.id),
+            ]).size
+          }
+          ）
         </button>
       </div>
 

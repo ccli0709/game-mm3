@@ -204,5 +204,72 @@ export function lintProject(project: ProjectData): LintIssue[] {
     }
   }
 
+  // 6. 任務完整性檢查（懸空旗標、前置循環、失效地圖與座標）
+  const questById = new Map(project.quests.map((q) => [q.id, q]));
+  for (const quest of project.quests) {
+    if (quest.giverMapId) {
+      const gMap = mapById.get(quest.giverMapId);
+      if (!gMap) {
+        issues.push({
+          severity: 'warning',
+          category: '任務',
+          message: `任務「${quest.title}」發起地圖「${quest.giverMapId}」不存在。`,
+        });
+      } else if (quest.giverPos && !isInBounds(gMap, quest.giverPos.x, quest.giverPos.y)) {
+        issues.push({
+          severity: 'warning',
+          category: '任務',
+          message: `任務「${quest.title}」發起座標 (${quest.giverPos.x}, ${quest.giverPos.y}) 超出地圖「${gMap.name}」邊界。`,
+        });
+      }
+    }
+
+    quest.stages.forEach((stage, idx) => {
+      if (!setFlags.has(stage.requiredFlagKey)) {
+        issues.push({
+          severity: 'warning',
+          category: '任務',
+          message: `任務「${quest.title}」階段 ${idx + 1} 的旗標「${stage.requiredFlagKey}」未出現在任何事件的 set_flag 動作中。`,
+        });
+      }
+      if (stage.mapId) {
+        const sMap = mapById.get(stage.mapId);
+        if (!sMap) {
+          issues.push({
+            severity: 'warning',
+            category: '任務',
+            message: `任務「${quest.title}」階段 ${idx + 1} 目標地圖「${stage.mapId}」不存在。`,
+          });
+        } else if (stage.targetPos && !isInBounds(sMap, stage.targetPos.x, stage.targetPos.y)) {
+          issues.push({
+            severity: 'warning',
+            category: '任務',
+            message: `任務「${quest.title}」階段 ${idx + 1} 目標座標 (${stage.targetPos.x}, ${stage.targetPos.y}) 超出地圖「${sMap.name}」邊界。`,
+          });
+        }
+      }
+    });
+
+    // DFS 檢查前置任務循環依賴
+    const visiting = new Set<string>();
+    const hasCycle = (id: string): boolean => {
+      if (visiting.has(id)) return true;
+      visiting.add(id);
+      const node = questById.get(id);
+      for (const pid of node?.prerequisiteQuestIds ?? []) {
+        if (hasCycle(pid)) return true;
+      }
+      visiting.delete(id);
+      return false;
+    };
+    if (hasCycle(quest.id)) {
+      issues.push({
+        severity: 'error',
+        category: '任務',
+        message: `任務「${quest.title}」的前置任務設定存在循環依賴，將導致任務永遠無法解鎖。`,
+      });
+    }
+  }
+
   return issues;
 }

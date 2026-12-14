@@ -3,6 +3,7 @@ import { RefreshCw, Trash2, Upload } from 'lucide-react';
 import {
   assetResolver,
   BUILTIN_ASSET_CATALOG,
+  type BuiltinAssetGroup,
 } from '../../assets/index.ts';
 import type { CustomAssetMeta, ProjectData } from '../../core/index.ts';
 
@@ -19,6 +20,17 @@ const CATEGORY_LABELS: Record<CustomAssetMeta['category'], string> = {
   item: '道具圖示',
 };
 
+const GROUP_TABS: Array<{ key: 'all' | BuiltinAssetGroup; label: string }> = [
+  { key: 'all', label: '全部' },
+  { key: 'npc', label: 'NPC' },
+  { key: 'building', label: '城鎮設施' },
+  { key: 'monster_unit', label: '怪物' },
+  { key: 'landmark', label: '入口與寶箱' },
+  { key: 'terrain', label: '地格圖示' },
+  { key: 'wall', label: '牆面貼圖' },
+  { key: 'floor', label: '地板貼圖' },
+];
+
 export function AssetUploadPanel({
   project,
   onUpdateProject,
@@ -27,7 +39,7 @@ export function AssetUploadPanel({
   const [assetName, setAssetName] = useState('自訂 3D 圖示');
   const [category, setCategory] =
     useState<CustomAssetMeta['category']>('monster');
-  const [filterCat, setFilterCat] = useState<'all' | CustomAssetMeta['category']>('all');
+  const [activeGroup, setActiveGroup] = useState<'all' | BuiltinAssetGroup>('all');
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -63,7 +75,7 @@ export function AssetUploadPanel({
   );
 
   const visibleBuiltins = BUILTIN_ASSET_CATALOG.filter(
-    (b) => filterCat === 'all' || b.category === filterCat,
+    (b) => activeGroup === 'all' || b.group === activeGroup,
   );
 
   return (
@@ -237,27 +249,27 @@ export function AssetUploadPanel({
           <strong style={{ fontSize: 13, color: '#d4af37' }}>
             3D 圖示管理畫面（點擊「覆寫」可快速替換圖片）
           </strong>
-          <select
-            value={filterCat}
-            onChange={(e) =>
-              setFilterCat(
-                e.target.value as 'all' | CustomAssetMeta['category'],
-              )
-            }
-            style={{
-              background: '#0d0f14',
-              color: '#e6e2d8',
-              border: '1px solid #2d3548',
-              borderRadius: 4,
-              padding: '4px 8px',
-              fontSize: 12,
-            }}
-          >
-            <option value="all">全部分類</option>
-            <option value="monster">3D 圖示（NPC / 設施 / 怪物）</option>
-            <option value="wall">牆面貼圖</option>
-            <option value="floor">地板貼圖</option>
-          </select>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {GROUP_TABS.map((tab) => {
+            const count =
+              tab.key === 'all'
+                ? BUILTIN_ASSET_CATALOG.length
+                : BUILTIN_ASSET_CATALOG.filter((b) => b.group === tab.key).length;
+            const active = activeGroup === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                className={`btn ${active ? 'btn-primary' : ''}`}
+                style={{ fontSize: 11, padding: '4px 10px' }}
+                onClick={() => setActiveGroup(tab.key)}
+              >
+                {tab.label}（{count}）
+              </button>
+            );
+          })}
         </div>
 
         <div

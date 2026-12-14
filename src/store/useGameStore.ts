@@ -855,6 +855,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       'on_step',
       result.position.x,
       result.position.y,
+      undefined,
+      project.quests,
     );
 
     // 檢查踩入陷阱地格傷害（飄浮術可免疫）
@@ -923,6 +925,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       save.position.x,
       save.position.y,
       save.position.facing,
+      project.quests,
     );
 
     if (matched.length === 0) {

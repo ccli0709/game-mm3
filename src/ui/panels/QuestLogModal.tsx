@@ -9,7 +9,9 @@ interface QuestLogModalProps {
 }
 
 export function QuestLogModal({ quests, save, onClose }: QuestLogModalProps) {
-  const progressList = computeQuestProgress(quests, save);
+  const progressList = computeQuestProgress(quests, save).filter(
+    (entry) => entry.isUnlocked,
+  );
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -30,33 +32,52 @@ export function QuestLogModal({ quests, save, onClose }: QuestLogModalProps) {
         </div>
 
         {progressList.length === 0 ? (
-          <p style={{ color: '#9aa3b2' }}>目前沒有任何任務紀錄。</p>
+          <p style={{ color: '#9aa3b2' }}>目前沒有任何已解鎖的任務紀錄。</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {progressList.map(({ quest, completedStages, isCompleted, currentStageText }) => (
-              <div key={quest.id} className="panel-box">
+            {progressList.map(
+              ({
+                quest,
+                completedStages,
+                isCompleted,
+                currentStage,
+                currentStageText,
+              }) => (
                 <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontWeight: 700,
-                  }}
+                  key={quest.id}
+                  className="panel-box"
+                  style={{ marginLeft: quest.parentQuestId ? 18 : 0 }}
                 >
-                  <span>
-                    [{quest.category === 'main' ? '主線' : '支線'}] {quest.title}
-                  </span>
-                  <span style={{ color: isCompleted ? '#4ade80' : '#d4af37' }}>
-                    {completedStages} / {quest.stages.length}
-                  </span>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span>
+                      {quest.parentQuestId ? '↳ ' : ''}[
+                      {quest.category === 'main' ? '主線' : '支線'}] {quest.title}
+                    </span>
+                    <span style={{ color: isCompleted ? '#4ade80' : '#d4af37' }}>
+                      {completedStages} / {quest.stages.length}
+                    </span>
+                  </div>
+                  <p style={{ fontSize: 12, color: '#9aa3b2', margin: '6px 0' }}>
+                    {quest.summary}
+                  </p>
+                  <div style={{ fontSize: 13, color: '#e6e2d8' }}>
+                    目前目標：{currentStageText}
+                  </div>
+                  {!isCompleted && currentStage?.mapId && currentStage.targetPos && (
+                    <div style={{ fontSize: 11, color: '#fbbf24', marginTop: 4 }}>
+                      ★ 目標座標：{currentStage.mapId} ({currentStage.targetPos.x},{' '}
+                      {currentStage.targetPos.y})
+                    </div>
+                  )}
                 </div>
-                <p style={{ fontSize: 12, color: '#9aa3b2', margin: '6px 0' }}>
-                  {quest.summary}
-                </p>
-                <div style={{ fontSize: 13, color: '#e6e2d8' }}>
-                  目前目標：{currentStageText}
-                </div>
-              </div>
-            ))}
+              ),
+            )}
           </div>
         )}
       </div>

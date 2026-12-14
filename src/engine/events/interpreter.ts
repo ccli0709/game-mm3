@@ -7,11 +7,13 @@ import {
   type EdgeType,
   type EventData,
   type Facing,
+  type QuestDef,
   type SaveState,
   type TriggerType,
 } from '../../core/index.ts';
+import { computeQuestProgress } from '../quests/tracker.ts';
 
-/** 尋找指定座標與觸發器符合的事件 */
+/** 尋找指定座標與觸發器符合的事件（有條件的事件優先於無條件預設對話） */
 export function findMatchingEvents(
   events: EventData[],
   save: SaveState,
@@ -19,23 +21,37 @@ export function findMatchingEvents(
   x: number,
   y: number,
   facing?: Facing,
+  quests: QuestDef[] = [],
 ): EventData[] {
-  return events.filter((evt) => {
+  const matched = events.filter((evt) => {
     if (evt.mapId !== save.mapId) return false;
     if (evt.x !== x || evt.y !== y) return false;
     if (evt.trigger !== trigger) return false;
     if (evt.facing && facing && evt.facing !== facing) return false;
     if (!evt.repeatable && save.triggeredEventIds.includes(evt.id)) return false;
-    return checkConditions(evt.conditions, evt.conditionMode, save);
+    return checkConditions(evt.conditions, evt.conditionMode, save, quests);
   });
+
+  if (trigger === 'on_interact' && matched.length > 1) {
+    const maxConds = Math.max(...matched.map((e) => e.conditions.length));
+    if (maxConds > 0) {
+      return matched.filter((e) => e.conditions.length === maxConds);
+    }
+  }
+  return matched;
 }
 
 export function checkConditions(
   conditions: Condition[],
   mode: 'all' | 'any',
   save: SaveState,
+  quests: QuestDef[] = [],
 ): boolean {
   if (conditions.length === 0) return true;
+  const questProgress =
+    conditions.some((c) => c.type === 'quest_stage') && quests.length > 0
+      ? computeQuestProgress(quests, save)
+      : [];
   const evalOne = (c: Condition): boolean => {
     switch (c.type) {
       case 'flag_equals':
@@ -50,8 +66,10 @@ export function checkConditions(
         return (save.gems ?? 0) >= c.amount;
       case 'has_skill':
         return save.party.some((m) => m.skillIds.includes(c.skillId));
-      case 'quest_stage':
-        return true;
+      case 'quest_stage': {
+        const entry = questProgress.find((q) => q.quest.id === c.questId);
+        return entry ? entry.completedStages >= c.stageIndex : false;
+      }
       case 'day_equals':
         return save.day === c.day;
       case 'day_modulo':

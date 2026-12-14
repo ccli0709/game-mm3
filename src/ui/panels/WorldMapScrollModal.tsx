@@ -127,7 +127,17 @@ export function WorldMapScrollModal({
         )?.mapId;
 
   const questProgress = computeQuestProgress(project.quests, save);
-  const activeQuests = questProgress.filter((q) => !q.isCompleted);
+  const activeQuests = questProgress.filter((q) => q.isUnlocked && !q.isCompleted);
+  const mapNameById = new Map(project.maps.map((m) => [m.id, m.name]));
+  const questTargetsOnCurrent = new Map<string, string[]>();
+  for (const q of activeQuests) {
+    if (q.currentStage?.mapId === currentMap.id && q.currentStage.targetPos) {
+      const key = `${q.currentStage.targetPos.x},${q.currentStage.targetPos.y}`;
+      const list = questTargetsOnCurrent.get(key) ?? [];
+      list.push(`★ ${q.quest.title}：${q.currentStageText}`);
+      questTargetsOnCurrent.set(key, list);
+    }
+  }
 
   // 重要地標摘要（城鎮、地下城與目前地圖已知設施）
   const importantMaps = project.maps.filter(
@@ -254,6 +264,7 @@ export function WorldMapScrollModal({
                       const marker = cellEvents[0]
                         ? getEventMarker(cellEvents[0])
                         : null;
+                      const questTargetTitles = questTargetsOnCurrent.get(`${x},${y}`);
 
                       const bg = isExplored
                         ? PARCHMENT_FLOOR_COLORS[tile.floorType]
@@ -270,11 +281,13 @@ export function WorldMapScrollModal({
                           title={
                             isPlayer
                               ? `目前位置 (${x}, ${y})`
-                              : cellEvents.length > 0
-                                ? cellEvents.map((e) => e.name).join('、')
-                                : isExplored
-                                  ? `(${x}, ${y})`
-                                  : '未探索'
+                              : questTargetTitles
+                                ? questTargetTitles.join('\n')
+                                : cellEvents.length > 0
+                                  ? cellEvents.map((e) => e.name).join('、')
+                                  : isExplored
+                                    ? `(${x}, ${y})`
+                                    : '未探索'
                           }
                           style={{
                             width: cellSize,
@@ -309,6 +322,17 @@ export function WorldMapScrollModal({
                               }}
                             >
                               ▲
+                            </span>
+                          ) : questTargetTitles ? (
+                            <span
+                              style={{
+                                color: '#b45309',
+                                textShadow: '0 0 3px #fef08a',
+                                fontSize: Math.max(11, cellSize - 4),
+                                lineHeight: 1,
+                              }}
+                            >
+                              ★
                             </span>
                           ) : marker ? (
                             <span
@@ -591,10 +615,19 @@ export function WorldMapScrollModal({
                               paddingBottom: 4,
                             }}
                           >
-                            <div style={{ fontWeight: 700 }}>{q.quest.title}</div>
+                            <div style={{ fontWeight: 700 }}>
+                              {q.quest.parentQuestId ? '↳ ' : ''}
+                              {q.quest.title}
+                            </div>
                             {q.currentStageText && (
                               <div style={{ color: '#5c3c1b' }}>
                                 目標：{q.currentStageText}
+                              </div>
+                            )}
+                            {q.currentStage?.mapId && q.currentStage.targetPos && (
+                              <div style={{ color: '#92400e', fontSize: 10 }}>
+                                ★ 地點：{mapNameById.get(q.currentStage.mapId) ?? q.currentStage.mapId} (
+                                {q.currentStage.targetPos.x}, {q.currentStage.targetPos.y})
                               </div>
                             )}
                           </div>

@@ -34,6 +34,9 @@ interface MapEventEditorProps {
   project: ProjectData;
   onUpdateProject: (updater: (prev: ProjectData) => ProjectData) => void;
   onPlaytest: (mapId: string, x: number, y: number) => void;
+  initialTarget?: { mapId: string; x: number; y: number; seq: number } | null;
+  returnQuestLabel?: string;
+  onReturnToQuest?: () => void;
 }
 
 const FLOOR_COLORS: Record<FloorType, string> = {
@@ -74,11 +77,16 @@ export function MapEventEditor({
   project,
   onUpdateProject,
   onPlaytest,
+  initialTarget,
+  returnQuestLabel,
+  onReturnToQuest,
 }: MapEventEditorProps) {
   const [selectedMapId, setSelectedMapId] = useState(
-    project.maps[0]?.id ?? '',
+    initialTarget?.mapId ?? project.maps[0]?.id ?? '',
   );
-  const [selectedTile, setSelectedTile] = useState({ x: 7, y: 10 });
+  const [selectedTile, setSelectedTile] = useState(
+    initialTarget ? { x: initialTarget.x, y: initialTarget.y } : { x: 7, y: 10 },
+  );
   const [tool, setTool] = useState<'select' | 'paint_floor'>('select');
   const [brushFloor, setBrushFloor] = useState<FloorType>('stone');
   const [clearIconsAndEvents, setClearIconsAndEvents] = useState(false);
@@ -567,6 +575,16 @@ export function MapEventEditor({
             {selectedTile.x}, {selectedTile.y})
           </span>
           <div style={{ display: 'flex', gap: 6 }}>
+            {onReturnToQuest && (
+              <button
+                type="button"
+                className="btn"
+                onClick={onReturnToQuest}
+                style={{ borderColor: '#d4af37', color: '#fde68a' }}
+              >
+                ← 返回任務：{returnQuestLabel ?? '任務編輯'}
+              </button>
+            )}
             <button
               type="button"
               className="btn"
